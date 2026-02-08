@@ -117,5 +117,12 @@ export function compareRaces(hist1: HistoryResponse, hist2: HistoryResponse, cat
     }
 
     commonRaces.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    // Append season suffix to all location labels for consistency
+    for (const r of commonRaces) {
+        const shortSeason = r.season.split('-')[1]?.slice(-2) || '';
+        r.race = `${r.race} '${shortSeason}`;
+    }
+
     return commonRaces;
 }
