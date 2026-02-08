@@ -22,6 +22,7 @@ CREATE TABLE races (
   km TEXT NOT NULL,                 -- Distance with comma/period decimals
   location TEXT NOT NULL,
   season TEXT NOT NULL,             -- Derived: '2023-2024' (Nov-Mar window)
+  preliminary INTEGER NOT NULL DEFAULT 0,  -- 1 if results are preliminary/unofficial
   FOREIGN KEY (participant_id) REFERENCES participants(id) ON DELETE CASCADE
 );
 

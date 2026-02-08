@@ -8,6 +8,7 @@ interface Race {
   km: string;
   Vieta: string;
   season?: string;
+  preliminary?: boolean;
 }
 
 interface Participant {

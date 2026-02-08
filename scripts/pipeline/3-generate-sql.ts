@@ -7,6 +7,7 @@ interface Race {
   km: string;
   Vieta: string;
   season: string;
+  preliminary?: boolean;
 }
 
 interface Participant {
@@ -94,8 +95,10 @@ export function generateSQL(dataDir: string, outputFile: string): void {
             const escapedLocation = escapeSQLString(race.Vieta);
             const escapedSeason = escapeSQLString(race.season);
 
-            sql += `INSERT INTO races (participant_id, date, result, km, location, season)\n`;
-            sql += `SELECT p.id, '${escapedDate}', '${escapedResult}', '${escapedKm}', '${escapedLocation}', '${escapedSeason}'\n`;
+            const preliminary = race.preliminary ? 1 : 0;
+
+            sql += `INSERT INTO races (participant_id, date, result, km, location, season, preliminary)\n`;
+            sql += `SELECT p.id, '${escapedDate}', '${escapedResult}', '${escapedKm}', '${escapedLocation}', '${escapedSeason}', ${preliminary}\n`;
             sql += `FROM participants p\n`;
             sql += `WHERE p.normalized_name = '${escapedNormalizedName}'\n`;
             sql += `  AND p.distance = '${distance}'\n`;
