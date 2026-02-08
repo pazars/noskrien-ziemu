@@ -141,6 +141,33 @@ This will:
 - Import to production database
 - Verify import counts
 
+### Importing Preliminary Results
+
+When official results aren't available yet (e.g. race day), preliminary results can be imported from copy-pasted timing data:
+
+1. Copy the results table from the timing system into a text file in `data/temp/` (e.g. `data/temp/laudona.txt`)
+2. Run the parser for each distance category:
+
+```bash
+# Parse Tautas (9.8 km)
+npx tsx scripts/parse-preliminary.ts data/temp/laudona.txt Tautas 9.8
+
+# Parse Sporta (18 km)
+npx tsx scripts/parse-preliminary.ts data/temp/laudona_sporta.txt Sporta 18
+```
+
+3. Then run the normal sync pipeline to import into the database:
+
+```bash
+npm run pipeline:sync 2025-2026
+```
+
+- Input format: tab-separated timing data (position, race number, name, team, class, time, splits)
+- The script appends parsed entries to `data/<season>/<distance>/results_men.json` and `results_women.json`
+- Entries are marked with `preliminary: true` flag
+- **Remember to add a UI banner** in `RaceComparison.tsx` noting which results are preliminary
+- Remove the banner once official results replace the preliminary data
+
 ### Rebuilding Database from Scratch
 
 ⚠️ **Destructive operation** - only use for schema changes or data corruption recovery:
