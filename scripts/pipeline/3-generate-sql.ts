@@ -19,6 +19,7 @@ interface Participant {
   link: string;
   races: Race[];
   normalized_name: string;
+  source_id: string;
 }
 
 /**
@@ -79,10 +80,11 @@ export function generateSQL(dataDir: string, outputFile: string): void {
           // Generate UPSERT for participant
           const escapedName = escapeSQLString(p.name);
           const escapedNormalizedName = escapeSQLString(p.normalized_name);
+          const escapedSourceId = escapeSQLString(p.source_id || p.link);
 
-          sql += `INSERT INTO participants (name, distance, gender, normalized_name)\n`;
-          sql += `VALUES ('${escapedName}', '${distance}', '${gender}', '${escapedNormalizedName}')\n`;
-          sql += `ON CONFLICT(normalized_name, distance, gender)\n`;
+          sql += `INSERT INTO participants (name, distance, gender, source_id, normalized_name)\n`;
+          sql += `VALUES ('${escapedName}', '${distance}', '${gender}', '${escapedSourceId}', '${escapedNormalizedName}')\n`;
+          sql += `ON CONFLICT(source_id, distance, gender)\n`;
           sql += `DO UPDATE SET name = excluded.name;\n\n`;
           participantCount++;
 
@@ -112,6 +114,7 @@ export function generateSQL(dataDir: string, outputFile: string): void {
             sql += `SELECT p.id, '${escapedDate}', '${escapedResult}', '${escapedKm}', '${escapedLocation}', '${escapedSeason}', '${escapedAgeGroup}', ${parsedPoints}, ${parsedGroupPlace}, ${parsedOverallPlace}, ${preliminary}\n`;
             sql += `FROM participants p\n`;
             sql += `WHERE p.normalized_name = '${escapedNormalizedName}'\n`;
+            sql += `  AND p.source_id = '${escapedSourceId}'\n`;
             sql += `  AND p.distance = '${distance}'\n`;
             sql += `  AND p.gender = '${gender}'\n`;
             sql += `AND NOT EXISTS (\n`;

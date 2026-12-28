@@ -20,6 +20,7 @@ interface Participant {
   link: string;
   races: Race[];
   normalized_name?: string;
+  source_id?: string;
 }
 
 interface ParticipantRecord {
@@ -29,11 +30,17 @@ interface ParticipantRecord {
   season: string;
   distance: string;
   gender: string;
+  source_id: string;
 }
 
 function normalizePlace(value: number | string | undefined): number {
   const place = Number.parseInt(String(value ?? ''), 10);
   return Number.isFinite(place) ? place : 0;
+}
+
+export function extractSourceId(link: string): string {
+  const match = link.match(/\/([^/?#]+)\.html?$/i);
+  return match?.[1] ?? link;
 }
 
 /**
@@ -126,7 +133,8 @@ export function normalizeData(dataDir: string): {
           totalParticipants++;
 
           const normalized = normalizeLatvian(p.name).toLowerCase();
-          const key = `${normalized}|${distance}|${gender}`;
+          const sourceId = extractSourceId(p.link || p.source_id || normalized);
+          const key = `${sourceId}|${distance}|${gender}`;
 
           if (!registry.has(key)) {
             registry.set(key, []);
@@ -138,7 +146,8 @@ export function normalizeData(dataDir: string): {
             races: p.races.filter(race => raceBelongsToDistance(race, distance, season)),
             season,
             distance,
-            gender
+            gender,
+            source_id: sourceId
           });
         }
       }
@@ -255,6 +264,7 @@ export function normalizeData(dataDir: string): {
       const participantForFile: Participant = {
         name: canonicalName,
         link: firstOccurrence.link,
+        source_id: firstOccurrence.source_id,
         races: races,
         normalized_name: normalized
       };

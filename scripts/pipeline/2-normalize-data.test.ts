@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { normalizeData, raceBelongsToDistance, selectCanonicalName } from './2-normalize-data';
+import { extractSourceId, normalizeData, raceBelongsToDistance, selectCanonicalName } from './2-normalize-data';
 
 describe('Data normalization', () => {
   const testDataDir = path.resolve('test-data-temp');
@@ -40,6 +40,16 @@ describe('Data normalization', () => {
     });
   });
 
+  describe('extractSourceId', () => {
+    it('should extract the stable ID from a source result URL', () => {
+      expect(extractSourceId('https://rez.magnets.lv/NZ_17-18/kopv/dal/VA80250698.HTM')).toBe('VA80250698');
+    });
+
+    it('should keep an already-short source ID unchanged', () => {
+      expect(extractSourceId('VA80250698')).toBe('VA80250698');
+    });
+  });
+
   describe('raceBelongsToDistance', () => {
     it('should separate 2017/18 Tau and Spo group suffixes', () => {
       expect(raceBelongsToDistance({ Grupa: 'V2-Tau' } as any, 'Tautas', '2017-2018')).toBe(true);
@@ -71,7 +81,7 @@ describe('Data normalization', () => {
         },
         {
           name: 'Dāvis Pazars',
-          link: 'http://example.com/2',
+          link: 'http://example.com/1',
           races: [{ Datums: '2023-12-10', Rezultāts: '42:15', km: '10,5', Vieta: 'Cēsis' }]
         }
       ];
@@ -86,6 +96,28 @@ describe('Data normalization', () => {
       expect(normalizedData).toHaveLength(1);
       expect(normalizedData[0].name).toBe('Dāvis Pazars');
       expect(normalizedData[0].races).toHaveLength(2);
+    });
+
+    it('should keep identical names separate when source IDs differ', () => {
+      const testFile = `${testDataDir}/2023-2024/Tautas/results_men.json`;
+      const participants = [
+        {
+          name: 'Jānis Bērziņš',
+          link: 'http://example.com/person-1',
+          races: [{ Datums: '2023-11-26', Rezultāts: '41:02', km: '10,5', Vieta: 'Smiltene' }]
+        },
+        {
+          name: 'Jānis Bērziņš',
+          link: 'http://example.com/person-2',
+          races: [{ Datums: '2023-12-10', Rezultāts: '42:15', km: '10,5', Vieta: 'Cēsis' }]
+        }
+      ];
+      fs.writeFileSync(testFile, JSON.stringify(participants, null, 2));
+
+      const result = normalizeData(testDataDir);
+
+      expect(result.uniqueParticipants).toBe(2);
+      expect(result.mergedDuplicates).toBe(0);
     });
 
     it('should add normalized_name field', () => {

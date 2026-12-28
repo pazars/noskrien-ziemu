@@ -441,16 +441,27 @@ export default function RaceComparison() {
             setLoading(true);
             try {
                 const responses = await Promise.all(selected.map(participant =>
-                    fetch(`/api/history?name=${encodeURIComponent(participant.name)}&distance=${encodeURIComponent(category)}`)
+                    fetch(`/api/history?source_id=${encodeURIComponent(participant.source_id ?? '')}&distance=${encodeURIComponent(category)}`)
                         .then(async res => {
+                            if (res.status === 404) return null;
                             if (!res.ok) {
                                 throw new Error(`History request failed: ${res.status}`);
                             }
                             return res.json();
-                        }) as Promise<any>
+                        }) as Promise<any | null>
                 ));
 
-                const histories: HistoryResponse[] = responses.map(response => ({
+                if (responses.some(response => response === null)) {
+                    setChartData([]);
+                    setDisplayP1Name(null);
+                    setDisplayP2Name(null);
+                    setDisplayP3Name(null);
+                    setDisplayP4Name(null);
+                    return;
+                }
+
+                const availableResponses = responses.filter((response): response is any => response !== null);
+                const histories: HistoryResponse[] = availableResponses.map(response => ({
                     name: response.participant.name,
                     races: response.races.map((race: any) => ({
                         ...race,

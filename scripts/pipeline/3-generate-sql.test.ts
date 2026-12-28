@@ -66,9 +66,9 @@ describe('SQL Generation', () => {
       const sql = fs.readFileSync(outputFile, 'utf-8');
 
       // Should contain participant UPSERT
-      expect(sql).toContain("INSERT INTO participants (name, distance, gender, normalized_name)");
-      expect(sql).toContain("VALUES ('Dāvis Pazars', 'Tautas', 'V', 'davis pazars')");
-      expect(sql).toContain("ON CONFLICT(normalized_name, distance, gender)");
+      expect(sql).toContain("INSERT INTO participants (name, distance, gender, source_id, normalized_name)");
+      expect(sql).toContain("VALUES ('Dāvis Pazars', 'Tautas', 'V', 'http://example.com/1', 'davis pazars')");
+      expect(sql).toContain("ON CONFLICT(source_id, distance, gender)");
       expect(sql).toContain("DO UPDATE SET name = excluded.name");
     });
 
@@ -322,7 +322,7 @@ describe('SQL Generation', () => {
       const sql = fs.readFileSync(outputFile, 'utf-8');
 
       // UPSERT pattern makes it safe to run multiple times
-      expect(sql).toContain("ON CONFLICT(normalized_name, distance, gender)");
+      expect(sql).toContain("ON CONFLICT(source_id, distance, gender)");
       expect(sql).toContain("DO UPDATE SET");
 
       // NOT EXISTS pattern prevents duplicate races

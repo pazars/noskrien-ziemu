@@ -1,6 +1,6 @@
 -- Schema v2: Clean architecture
 -- Removes participants.season (people race across seasons)
--- Adds normalized_name for fast search and deduplication
+-- Adds source_id for stable participant identity and normalized_name for search
 
 DROP TABLE IF EXISTS races;
 DROP TABLE IF EXISTS participants;
@@ -10,8 +10,9 @@ CREATE TABLE participants (
   name TEXT NOT NULL,
   distance TEXT NOT NULL,          -- 'Tautas' or 'Sporta'
   gender TEXT NOT NULL,             -- 'V' (men) or 'S' (women)
-  normalized_name TEXT NOT NULL,   -- Latvian-normalized for search/deduplication
-  UNIQUE(normalized_name, distance, gender)
+  source_id TEXT NOT NULL,          -- Stable participant ID from the source result URL
+  normalized_name TEXT NOT NULL,   -- Latvian-normalized for search
+  UNIQUE(source_id, distance, gender)
 );
 
 CREATE TABLE races (
@@ -33,5 +34,6 @@ CREATE TABLE races (
 -- Indexes optimized for production query pattern
 CREATE INDEX idx_participants_distance_gender ON participants(distance, gender);
 CREATE INDEX idx_participants_normalized_name ON participants(normalized_name);
+CREATE INDEX idx_participants_source_id ON participants(source_id);
 CREATE INDEX idx_races_participant_date ON races(participant_id, date);
 CREATE INDEX idx_races_season_location ON races(season, location);

@@ -5,6 +5,7 @@ export interface Participant {
     id: number;
     name: string;
     gender: string;
+    source_id?: string;
 }
 
 interface ComponentProps {
@@ -22,6 +23,7 @@ interface SearchResult {
     id: number;
     name: string;
     gender: string;
+    source_id?: string;
 }
 
 const PARTICIPANT_COLORS = ['#00AEEF', '#F97316', '#8B5CF6', '#10B981', '#EAB308'];
