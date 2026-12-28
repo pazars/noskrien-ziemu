@@ -87,9 +87,8 @@ async function scrapeCategory(yearStart: number, category: 'V' | 'S', seasonStr:
 }
 
 async function main() {
-    // Years 17-18 to 25-26
-    // startYears: 17, 18, 19, 20, 21, 22, 23, 24, 25
-    const startYears = [17, 18, 19, 20, 21, 22, 23, 24, 25];
+    // Available seasons; 2020-2021 and 2021-2022 were cancelled due to Covid.
+    const startYears = [17, 18, 19, 22, 23, 24, 25, 26];
 
     for (const year of startYears) {
         const nextYear = year + 1;
