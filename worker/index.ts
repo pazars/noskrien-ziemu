@@ -83,7 +83,8 @@ export default {
 
                 // Get all races for this participant
                 const { results: races } = await env.DB.prepare(`
-                    SELECT date, result, km, location
+                    SELECT date, result, km, location, season, age_group, points,
+                           group_place, overall_place
                     FROM races
                     WHERE participant_id = ?
                     ORDER BY date ASC

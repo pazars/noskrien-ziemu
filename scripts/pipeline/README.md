@@ -139,6 +139,10 @@ Each JSON file contains an array of participants:
       {
         "Datums": "2024-01-15",
         "Rezultāts": "45:23",
+        "Punkti": "1000",
+        "Vgr": 1,
+        "Vdist": 1,
+        "Grupa": "VT-30",
         "km": "10.0",
         "Vieta": "Rīga"
       }
@@ -150,6 +154,10 @@ Each JSON file contains an array of participants:
 After normalization, participants will have:
 - `normalized_name`: Lowercase normalized Latvian name
 - `races[].season`: Derived season (e.g., "2023-2024")
+- `races[].Grupa`: Age group for the race
+- `races[].Punkti`: Points earned in the race
+- `races[].Vgr`: Place in the age group
+- `races[].Vdist`: Place in the absolute distance ranking
 
 ## Error Handling
 

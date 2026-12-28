@@ -1,5 +1,9 @@
 export interface RaceResult {
     Rezultāts: string;
+    Punkti: string;
+    Vgr: number;
+    Vdist: number;
+    Grupa: string;
     km: string;
     Datums: string;
     Vieta: string;
@@ -15,6 +19,11 @@ const MONTH_MAP: Record<string, number> = {
     'janvāris': 1, 'februāris': 2, 'marts': 3, 'aprīlis': 4, 'maijs': 5, 'jūnijs': 6,
     'jūlijs': 7, 'augusts': 8, 'septembris': 9, 'oktobris': 10, 'novembris': 11, 'decembris': 12
 };
+
+function parsePlace(value: string): number {
+    const place = parseInt(value, 10);
+    return Number.isFinite(place) ? place : 0;
+}
 
 export function parseDate(dateStr: string, startYear: number, endYear: number): string {
     // Format: "17.decembris" or "21.janvāris"
@@ -112,6 +121,10 @@ export function extractRaces(html: string, startYear: number, endYear: number): 
 
             participantResults.push({
                 Rezultāts: cells[1],
+                Punkti: cells[2],
+                Vgr: parsePlace(cells[3]),
+                Vdist: parsePlace(cells[4]),
+                Grupa: cells[7],
                 km: cells[5],
                 Datums: formattedDate,
                 Vieta: cells[9]

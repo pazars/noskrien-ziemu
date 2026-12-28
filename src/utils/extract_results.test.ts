@@ -82,6 +82,10 @@ describe('Race Results Extraction', () => {
             expect(results).toHaveLength(1);
             expect(results[0]).toEqual({
                 Rezultāts: '37:16',
+                Punkti: 'pts',
+                Vgr: 0,
+                Vdist: 0,
+                Grupa: 'grp',
                 km: '10.05',
                 Datums: '2017-12-17',
                 Vieta: 'Sēja'

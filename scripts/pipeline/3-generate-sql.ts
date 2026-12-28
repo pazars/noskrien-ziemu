@@ -4,6 +4,10 @@ import path from 'path';
 interface Race {
   Datums: string;
   Rezultāts: string;
+  Punkti?: string;
+  Vgr?: number | string;
+  Vdist?: number | string;
+  Grupa?: string;
   km: string;
   Vieta: string;
   season: string;
@@ -94,11 +98,18 @@ export function generateSQL(dataDir: string, outputFile: string): void {
             const escapedKm = escapeSQLString(race.km);
             const escapedLocation = escapeSQLString(race.Vieta);
             const escapedSeason = escapeSQLString(race.season);
+            const escapedAgeGroup = escapeSQLString(race.Grupa ?? '');
+            const groupPlace = Number.parseInt(String(race.Vgr ?? ''), 10);
+            const overallPlace = Number.parseInt(String(race.Vdist ?? ''), 10);
+            const parsedGroupPlace = Number.isFinite(groupPlace) ? groupPlace : 0;
+            const parsedOverallPlace = Number.isFinite(overallPlace) ? overallPlace : 0;
+            const points = Number.parseInt(race.Punkti ?? '', 10);
+            const parsedPoints = Number.isFinite(points) ? points : 0;
 
             const preliminary = race.preliminary ? 1 : 0;
 
-            sql += `INSERT INTO races (participant_id, date, result, km, location, season, preliminary)\n`;
-            sql += `SELECT p.id, '${escapedDate}', '${escapedResult}', '${escapedKm}', '${escapedLocation}', '${escapedSeason}', ${preliminary}\n`;
+            sql += `INSERT INTO races (participant_id, date, result, km, location, season, age_group, points, group_place, overall_place, preliminary)\n`;
+            sql += `SELECT p.id, '${escapedDate}', '${escapedResult}', '${escapedKm}', '${escapedLocation}', '${escapedSeason}', '${escapedAgeGroup}', ${parsedPoints}, ${parsedGroupPlace}, ${parsedOverallPlace}, ${preliminary}\n`;
             sql += `FROM participants p\n`;
             sql += `WHERE p.normalized_name = '${escapedNormalizedName}'\n`;
             sql += `  AND p.distance = '${distance}'\n`;

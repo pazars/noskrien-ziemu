@@ -22,6 +22,10 @@ CREATE TABLE races (
   km TEXT NOT NULL,                 -- Distance with comma/period decimals
   location TEXT NOT NULL,
   season TEXT NOT NULL,             -- Derived: '2023-2024' (Nov-Mar window)
+  age_group TEXT NOT NULL DEFAULT '', -- Age group, e.g. 'VT-30'
+  points INTEGER NOT NULL DEFAULT 0,  -- Points earned in this race
+  group_place INTEGER NOT NULL DEFAULT 0, -- Place in age group
+  overall_place INTEGER NOT NULL DEFAULT 0, -- Place in absolute distance ranking
   preliminary INTEGER NOT NULL DEFAULT 0,  -- 1 if results are preliminary/unofficial
   FOREIGN KEY (participant_id) REFERENCES participants(id) ON DELETE CASCADE
 );

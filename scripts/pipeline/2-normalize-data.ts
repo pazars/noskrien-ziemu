@@ -5,6 +5,10 @@ import { normalizeLatvian, countLatvianChars, hasNaturalCasing, deriveSeasonFrom
 interface Race {
   Datums: string;
   Rezultāts: string;
+  Punkti?: string;
+  Vgr?: number | string;
+  Vdist?: number | string;
+  Grupa?: string;
   km: string;
   Vieta: string;
   season?: string;
@@ -25,6 +29,11 @@ interface ParticipantRecord {
   season: string;
   distance: string;
   gender: string;
+}
+
+function normalizePlace(value: number | string | undefined): number {
+  const place = Number.parseInt(String(value ?? ''), 10);
+  return Number.isFinite(place) ? place : 0;
 }
 
 /**
@@ -176,6 +185,10 @@ export function normalizeData(dataDir: string): {
         // Add season to race
         allRaces.push({
           ...race,
+          Punkti: race.Punkti ?? '',
+          Vgr: normalizePlace(race.Vgr),
+          Vdist: normalizePlace(race.Vdist),
+          Grupa: race.Grupa ?? '',
           season: deriveSeasonFromDate(race.Datums)
         });
       }
@@ -198,6 +211,10 @@ export function normalizeData(dataDir: string): {
       for (const race of participant.races) {
         racesByFile.get(filePath)!.push({
           ...race,
+          Punkti: race.Punkti ?? '',
+          Vgr: normalizePlace(race.Vgr),
+          Vdist: normalizePlace(race.Vdist),
+          Grupa: race.Grupa ?? '',
           season: deriveSeasonFromDate(race.Datums)
         });
       }

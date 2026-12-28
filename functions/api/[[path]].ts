@@ -84,7 +84,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
             // Get all races for this participant
             const { results: races } = await env.DB.prepare(`
-                SELECT date, result, km, location, preliminary
+                SELECT date, result, km, location, season, age_group, points,
+                       group_place, overall_place, preliminary
                 FROM races
                 WHERE participant_id = ?
                 ORDER BY date ASC

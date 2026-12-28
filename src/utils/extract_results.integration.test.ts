@@ -44,10 +44,16 @@ describe('Race Results Integration (Live)', () => {
         const razgalisResults = extractRaces(razgalisHtml, startYear, endYear);
 
         expect(razgalisResults).toHaveLength(4);
-        expect(razgalisResults[0]).toEqual({ Rezultāts: '37:16', km: '10.05', Datums: '2017-12-17', Vieta: 'Sēja' });
-        expect(razgalisResults[1]).toEqual({ Rezultāts: '37:41', km: '9.40', Datums: '2018-01-21', Vieta: 'Āraiši' });
-        expect(razgalisResults[2]).toEqual({ Rezultāts: '36:55', km: '8.70', Datums: '2018-02-18', Vieta: 'Priekuļi' });
-        expect(razgalisResults[3]).toEqual({ Rezultāts: '24:48', km: '7.00', Datums: '2018-03-18', Vieta: 'Rīga' });
+        expect(razgalisResults[0]).toMatchObject({ Rezultāts: '37:16', km: '10.05', Datums: '2017-12-17', Vieta: 'Sēja' });
+        expect(razgalisResults[1]).toMatchObject({ Rezultāts: '37:41', km: '9.40', Datums: '2018-01-21', Vieta: 'Āraiši' });
+        expect(razgalisResults[2]).toMatchObject({ Rezultāts: '36:55', km: '8.70', Datums: '2018-02-18', Vieta: 'Priekuļi' });
+        expect(razgalisResults[3]).toMatchObject({ Rezultāts: '24:48', km: '7.00', Datums: '2018-03-18', Vieta: 'Rīga' });
+        expect(razgalisResults[0]).toMatchObject({
+            Punkti: '1000',
+            Grupa: 'V2-Tau',
+            Vgr: 1,
+            Vdist: 1
+        });
 
         // 2. Kristaps Magone
         const magoneUrl = 'https://rez.magnets.lv/NZ_17-18/kopv/dal/KM31252378.HTM';
@@ -55,10 +61,10 @@ describe('Race Results Integration (Live)', () => {
         const magoneResults = extractRaces(magoneHtml, startYear, endYear);
 
         expect(magoneResults).toHaveLength(4);
-        expect(magoneResults[0]).toEqual({ Rezultāts: '57:43', km: '10.05', Datums: '2017-12-17', Vieta: 'Sēja' });
-        expect(magoneResults[1]).toEqual({ Rezultāts: '38:00', km: '9.40', Datums: '2018-01-21', Vieta: 'Āraiši' });
-        expect(magoneResults[2]).toEqual({ Rezultāts: '38:32', km: '8.70', Datums: '2018-02-18', Vieta: 'Priekuļi' });
-        expect(magoneResults[3]).toEqual({ Rezultāts: '25:37', km: '7.00', Datums: '2018-03-18', Vieta: 'Rīga' });
+        expect(magoneResults[0]).toMatchObject({ Rezultāts: '57:43', km: '10.05', Datums: '2017-12-17', Vieta: 'Sēja' });
+        expect(magoneResults[1]).toMatchObject({ Rezultāts: '38:00', km: '9.40', Datums: '2018-01-21', Vieta: 'Āraiši' });
+        expect(magoneResults[2]).toMatchObject({ Rezultāts: '38:32', km: '8.70', Datums: '2018-02-18', Vieta: 'Priekuļi' });
+        expect(magoneResults[3]).toMatchObject({ Rezultāts: '25:37', km: '7.00', Datums: '2018-03-18', Vieta: 'Rīga' });
 
         // 3. Krists Siņicins
         const sinicinsUrl = 'https://rez.magnets.lv/NZ_17-18/kopv/dal/KS61256278.HTM';
@@ -66,8 +72,8 @@ describe('Race Results Integration (Live)', () => {
         const sinicinsResults = extractRaces(sinicinsHtml, startYear, endYear);
 
         expect(sinicinsResults).toHaveLength(3);
-        expect(sinicinsResults[0]).toEqual({ Rezultāts: '37:55', km: '10.05', Datums: '2017-12-17', Vieta: 'Sēja' });
-        expect(sinicinsResults[1]).toEqual({ Rezultāts: '37:55', km: '9.40', Datums: '2018-01-21', Vieta: 'Āraiši' });
-        expect(sinicinsResults[2]).toEqual({ Rezultāts: '39:34', km: '8.70', Datums: '2018-02-18', Vieta: 'Priekuļi' });
+        expect(sinicinsResults[0]).toMatchObject({ Rezultāts: '37:55', km: '10.05', Datums: '2017-12-17', Vieta: 'Sēja' });
+        expect(sinicinsResults[1]).toMatchObject({ Rezultāts: '37:55', km: '9.40', Datums: '2018-01-21', Vieta: 'Āraiši' });
+        expect(sinicinsResults[2]).toMatchObject({ Rezultāts: '39:34', km: '8.70', Datums: '2018-02-18', Vieta: 'Priekuļi' });
     }, 30000);
 });

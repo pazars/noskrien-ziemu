@@ -97,8 +97,8 @@ describe('SQL Generation', () => {
       const sql = fs.readFileSync(outputFile, 'utf-8');
 
       // Should use SELECT with NOT EXISTS
-      expect(sql).toContain("INSERT INTO races (participant_id, date, result, km, location, season)");
-      expect(sql).toContain("SELECT p.id, '2023-11-26', '41:02', '10,5', 'Smiltene', '2023-2024'");
+      expect(sql).toContain("INSERT INTO races (participant_id, date, result, km, location, season, age_group, points, group_place, overall_place, preliminary)");
+      expect(sql).toContain("SELECT p.id, '2023-11-26', '41:02', '10,5', 'Smiltene', '2023-2024', '', 0, 0, 0, 0");
       expect(sql).toContain("FROM participants p");
       expect(sql).toContain("WHERE p.normalized_name = 'test runner'");
       expect(sql).toContain("AND p.distance = 'Tautas'");
