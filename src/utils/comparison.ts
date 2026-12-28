@@ -15,6 +15,19 @@ export interface HistoryResponse {
     races: Race[];
 }
 
+export interface MultiComparisonRace {
+    date: string;
+    race: string;
+    season: string;
+    distance: string;
+    participants: Array<{
+        time: string;
+        pace: number;
+        points: number;
+        overallPlace: number;
+    }>;
+}
+
 export const parseTime = (timeStr: string) => {
     if (!timeStr) return null;
     const cleanStr = timeStr.trim();
@@ -130,5 +143,56 @@ export function compareRaces(hist1: HistoryResponse, hist2: HistoryResponse, cat
         r.race = `${r.race} '${shortSeason}`;
     }
 
+    return commonRaces;
+}
+
+export function compareMultipleRaces(histories: HistoryResponse[], category: string): MultiComparisonRace[] {
+    if (histories.length < 1) return [];
+
+    const raceMaps = histories.map(history => {
+        const map = new Map<string, Race>();
+        for (const race of history.races ?? []) {
+            const raceCategory = race.category ? race.category.trim() : 'Tautas';
+            if (raceCategory !== category) continue;
+            const location = race.location?.trim() ?? '';
+            map.set(`${race.date}|${location}|${raceCategory}`, race);
+        }
+        return map;
+    });
+
+    const commonRaces: MultiComparisonRace[] = [];
+    for (const [key, firstRace] of raceMaps[0]) {
+        const races = raceMaps.map(map => map.get(key));
+        if (races.some(race => !race)) continue;
+
+        const typedRaces = races as Race[];
+        const distances = typedRaces.map(race => parseFloat(race.km.replace(',', '.')));
+        if (distances.some(distance => !distance || Math.abs(distance - distances[0]) >= 0.5)) continue;
+
+        const participants = typedRaces.map(race => {
+            const time = parseTime(race.result);
+            return {
+                time: race.result,
+                pace: time !== null ? calculatePace(time, parseFloat(race.km.replace(',', '.'))) ?? 0 : 0,
+                points: race.points ?? 0,
+                overallPlace: race.overall_place ?? 0
+            };
+        });
+        if (participants.some(participant => !participant.pace)) continue;
+
+        commonRaces.push({
+            date: firstRace.date,
+            race: firstRace.location,
+            season: deriveSeasonFromDate(firstRace.date),
+            distance: firstRace.km,
+            participants
+        });
+    }
+
+    commonRaces.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    for (const race of commonRaces) {
+        const shortSeason = race.season.split('-')[1]?.slice(-2) ?? '';
+        race.race = `${race.race} '${shortSeason}`;
+    }
     return commonRaces;
 }

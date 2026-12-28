@@ -4,7 +4,7 @@ import {
     ResponsiveContainer, ReferenceLine
 } from 'recharts';
 import ParticipantSelector, { type Participant } from './ParticipantSelector';
-import { compareRaces, parseTime, type HistoryResponse } from '../utils/comparison';
+import { compareMultipleRaces, parseTime, type HistoryResponse } from '../utils/comparison';
 import { Snowflake, Minus, Loader2 } from 'lucide-react';
 
 // High-contrast season colors that rotate
@@ -19,6 +19,8 @@ const SEASON_COLOR_PALETTE = [
     '#CDDC39', // Lime
     '#795548', // Brown
 ];
+
+const PARTICIPANT_COLORS = ['#00AEEF', '#F97316', '#8B5CF6', '#10B981', '#EAB308'];
 
 const getSeasonColor = (season: string, allSeasons: string[] = []) => {
     if (!allSeasons || allSeasons.length === 0) {
@@ -45,23 +47,22 @@ const formatPace = (pace: number) => {
 };
 
 // Custom tooltip
-const CustomTooltip = ({ active, payload, p1Name, p2Name, originalP1Name, originalP2Name, allSeasons, plotMode }: any) => {
+const CustomTooltip = ({ active, payload, participantNames, allSeasons, plotMode }: any) => {
     if (!active || !payload || !payload.length) return null;
 
     const data = payload[0].payload;
-    const diff = data.diff;
-    const resultDiff = parseTime(data.p1Time)! - parseTime(data.p2Time)!;
-    const displayedDiff = plotMode === 'individual' ? diff : plotMode === 'points'
-        ? data.p1Points - data.p2Points
-        : plotMode === 'overall_place'
-            ? data.p1OverallPlace - data.p2OverallPlace
-            : resultDiff;
-    const p1Better = plotMode === 'points' ? displayedDiff > 0 : displayedDiff < 0;
-
-    // Determine colors based on which original person each display name corresponds to
-    const p1Color = p1Name === originalP1Name ? '#00AEEF' : '#F97316';
-    const p2Color = p2Name === originalP2Name ? '#F97316' : '#00AEEF';
-
+    const values = data.values ?? [
+        { time: data.p1Time, pace: data.pace1, points: data.p1Points, overallPlace: data.p1OverallPlace },
+        { time: data.p2Time, pace: data.pace2, points: data.p2Points, overallPlace: data.p2OverallPlace }
+    ];
+    const numericValues = values.map((value: any) => plotMode === 'individual' ? value.pace
+        : plotMode === 'points' ? value.points
+            : plotMode === 'overall_place' ? value.overallPlace
+                : parseTime(value.time) ?? 0);
+    const displayedDiff = Math.max(...numericValues) - Math.min(...numericValues);
+    const betterIndex = plotMode === 'points'
+        ? numericValues.indexOf(Math.max(...numericValues))
+        : numericValues.indexOf(Math.min(...numericValues));
     return (
         <div style={{
             background: 'white',
@@ -77,34 +78,26 @@ const CustomTooltip = ({ active, payload, p1Name, p2Name, originalP1Name, origin
                 {' · '}{data.distance} km
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '14px' }}>
-                <span style={{ color: p1Color, fontWeight: 500 }}>{p1Name}</span>
-                <span style={{ color: '#1E293B', fontFamily: 'JetBrains Mono, monospace', fontWeight: 500 }}>
-                    {plotMode === 'individual' ? formatPace(data.pace1)
-                        : plotMode === 'points' ? data.p1Points
-                            : plotMode === 'overall_place' ? data.p1OverallPlace
-                                : data.p1Time}
-                </span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', fontSize: '14px' }}>
-                <span style={{ color: p2Color, fontWeight: 500 }}>{p2Name}</span>
-                <span style={{ color: '#1E293B', fontFamily: 'JetBrains Mono, monospace', fontWeight: 500 }}>
-                    {plotMode === 'individual' ? formatPace(data.pace2)
-                        : plotMode === 'points' ? data.p2Points
-                            : plotMode === 'overall_place' ? data.p2OverallPlace
-                                : data.p2Time}
-                </span>
-            </div>
+            {values.map((value: any, index: number) => (
+                <div key={index} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: index === values.length - 1 ? '12px' : '6px', fontSize: '14px' }}>
+                    <span style={{ color: PARTICIPANT_COLORS[index], fontWeight: 500 }}>{participantNames[index]}</span>
+                    <span style={{ color: '#1E293B', fontFamily: 'JetBrains Mono, monospace', fontWeight: 500 }}>
+                        {plotMode === 'individual' ? formatPace(value.pace)
+                            : plotMode === 'points' ? value.points
+                                : plotMode === 'overall_place' ? value.overallPlace
+                                    : value.time}
+                    </span>
+                </div>
+            ))}
 
-            <div style={{
+            {values.length > 1 && <div style={{
                 textAlign: 'center',
                 padding: '8px',
                 borderRadius: '8px',
-                background: displayedDiff !== 0 ? (p1Better
-                    ? `rgba(${p1Color === '#00AEEF' ? '0, 174, 239' : '249, 115, 22'}, 0.1)`
-                    : `rgba(${p2Color === '#F97316' ? '249, 115, 22' : '0, 174, 239'}, 0.1)`)
+                background: displayedDiff !== 0
+                    ? `${PARTICIPANT_COLORS[betterIndex]}18`
                     : 'rgba(100, 116, 139, 0.1)',
-                color: displayedDiff !== 0 ? (p1Better ? p1Color : p2Color) : '#64748B',
+                color: displayedDiff !== 0 ? PARTICIPANT_COLORS[betterIndex] : '#64748B',
                 fontSize: '13px',
                 fontWeight: 600
             }}>
@@ -124,11 +117,11 @@ const CustomTooltip = ({ active, payload, p1Name, p2Name, originalP1Name, origin
                         : formatPaceDiff(displayedDiff)}</div>
                 {displayedDiff !== 0 && (
                     <div style={{ fontSize: '11px', fontWeight: 500, marginTop: '3px', opacity: 0.8 }}>
-                        {plotMode === 'points' ? 'Vairāk punktu: ' : plotMode === 'overall_place' ? 'Labāka vieta: ' : 'Ātrāks: '}
-                        {p1Better ? p1Name : p2Name}
+                        {plotMode === 'points' ? 'Vairāk punktu: ' : plotMode === 'overall_place' ? 'Labāka vieta: ' : 'Labākais: '}
+                        {participantNames[betterIndex]}
                     </div>
                 )}
-            </div>
+            </div>}
         </div>
     );
 };
@@ -224,7 +217,7 @@ const CategoryToggle = ({ value, onChange }: { value: string; onChange: (v: stri
 // Plot Mode Toggle Component
 type PlotMode = 'difference' | 'individual' | 'points' | 'overall_place';
 
-const PlotModeToggle = ({ value, onChange }: { value: PlotMode; onChange: (v: PlotMode) => void }) => {
+const PlotModeToggle = ({ value, onChange, allowDifference = true }: { value: PlotMode; onChange: (v: PlotMode) => void; allowDifference?: boolean }) => {
     const diffRef = useRef<HTMLSpanElement>(null);
     const indivRef = useRef<HTMLSpanElement>(null);
     const pointsRef = useRef<HTMLSpanElement>(null);
@@ -232,7 +225,7 @@ const PlotModeToggle = ({ value, onChange }: { value: PlotMode; onChange: (v: Pl
     const [sliderStyle, setSliderStyle] = useState({ left: 4, width: 0 });
 
     useLayoutEffect(() => {
-        const activeRef = value === 'difference' ? diffRef
+        const activeRef = value === 'difference' && allowDifference ? diffRef
             : value === 'individual' ? indivRef
                 : value === 'points' ? pointsRef
                     : placeRef;
@@ -242,7 +235,7 @@ const PlotModeToggle = ({ value, onChange }: { value: PlotMode; onChange: (v: Pl
                 width: activeRef.current.offsetWidth
             });
         }
-    }, [value]);
+    }, [value, allowDifference]);
 
     return (
         <div className="toggle-container" style={{ fontSize: '13px' }}>
@@ -253,14 +246,16 @@ const PlotModeToggle = ({ value, onChange }: { value: PlotMode; onChange: (v: Pl
                     width: sliderStyle.width
                 }}
             />
-            <span
-                ref={diffRef}
-                className={`toggle-option ${value === 'difference' ? 'active' : ''}`}
-                onClick={() => onChange('difference')}
-                style={{ padding: '6px 14px' }}
-            >
-                Rezultāts
-            </span>
+            {allowDifference && (
+                <span
+                    ref={diffRef}
+                    className={`toggle-option ${value === 'difference' ? 'active' : ''}`}
+                    onClick={() => onChange('difference')}
+                    style={{ padding: '6px 14px' }}
+                >
+                    Rezultāts
+                </span>
+            )}
             <span
                 ref={indivRef}
                 className={`toggle-option ${value === 'individual' ? 'active' : ''}`}
@@ -290,99 +285,32 @@ const PlotModeToggle = ({ value, onChange }: { value: PlotMode; onChange: (v: Pl
 };
 
 // Stats Summary Component
-const StatsSummary = ({ p1Name, p2Name, chartData, plotMode }: { p1Name: string; p2Name: string; chartData: any[]; plotMode: PlotMode }) => {
-    const stats = useMemo(() => {
-        const p1Wins = chartData.filter(d => plotMode === 'points' ? d.p1Points > d.p2Points : plotMode === 'overall_place' ? d.p1OverallPlace < d.p2OverallPlace : d.diff < 0).length;
-        const p2Wins = chartData.filter(d => plotMode === 'points' ? d.p2Points > d.p1Points : plotMode === 'overall_place' ? d.p2OverallPlace < d.p1OverallPlace : d.diff > 0).length;
-        return { p1Wins, p2Wins };
-    }, [chartData, plotMode]);
+const StatsSummary = ({ participantNames, chartData, plotMode }: { participantNames: string[]; chartData: any[]; plotMode: PlotMode }) => {
+    const wins = useMemo(() => participantNames.map((_, index) => chartData.filter(data => {
+        const values = data.values ?? [];
+        const current = values[index];
+        if (!current) return false;
+        const metric = plotMode === 'points' ? 'points' : plotMode === 'overall_place' ? 'overallPlace' : plotMode === 'individual' ? 'pace' : 'time';
+        const currentValue = metric === 'time' ? parseTime(current.time) ?? 0 : current[metric];
+        const otherValues = values.map((value: any) => metric === 'time' ? parseTime(value.time) ?? 0 : value[metric]);
+        const best = plotMode === 'points' ? Math.max(...otherValues) : Math.min(...otherValues);
+        return currentValue === best && otherValues.filter((value: number) => value === best).length === 1;
+    }).length), [participantNames, chartData, plotMode]);
 
     return (
-        <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '8px 0',
-            marginBottom: '8px'
-        }}>
-            {/* P1 side - name then number */}
-            <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-                width: '160px',
-                gap: '16px'
-            }}>
-                <span style={{
-                    fontSize: '14px',
-                    color: '#00AEEF',
-                    fontWeight: 600,
-                    textAlign: 'right'
-                }}>
-                    {p1Name.split(' ')[0]}
-                </span>
-                <span style={{
-                    fontSize: '32px',
-                    fontWeight: 700,
-                    color: '#00AEEF',
-                    fontFamily: 'JetBrains Mono, monospace',
-                    width: '48px',
-                    textAlign: 'center'
-                }}>
-                    {stats.p1Wins}
-                </span>
-            </div>
-
-            {/* Center divider */}
-            <div style={{
-                width: '40px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-            }}>
-                <span style={{
-                    fontSize: '14px',
-                    fontWeight: 600,
-                    color: '#94A3B8'
-                }}>
-                    :
-                </span>
-            </div>
-
-            {/* P2 side - number then name */}
-            <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'flex-start',
-                width: '160px',
-                gap: '16px'
-            }}>
-                <span style={{
-                    fontSize: '32px',
-                    fontWeight: 700,
-                    color: '#F97316',
-                    fontFamily: 'JetBrains Mono, monospace',
-                    width: '48px',
-                    textAlign: 'center'
-                }}>
-                    {stats.p2Wins}
-                </span>
-                <span style={{
-                    fontSize: '14px',
-                    color: '#F97316',
-                    fontWeight: 600,
-                    textAlign: 'left'
-                }}>
-                    {p2Name.split(' ')[0]}
-                </span>
-            </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '18px', padding: '8px 0', marginBottom: '8px', flexWrap: 'wrap' }}>
+            {participantNames.map((name, index) => (
+                <div key={name} style={{ display: 'flex', alignItems: 'center', gap: '8px', color: PARTICIPANT_COLORS[index], fontWeight: 600 }}>
+                    <span style={{ fontSize: '13px' }}>{name.split(' ')[0]}{participantNames.length === 1 ? ' · dalības' : ''}</span>
+                    <span style={{ fontSize: '26px', fontFamily: 'JetBrains Mono, monospace' }}>{wins[index]}</span>
+                </div>
+            ))}
         </div>
     );
 };
 
 export default function RaceComparison() {
-    const [p1, setP1] = useState<Participant | null>(null);
-    const [p2, setP2] = useState<Participant | null>(null);
+    const [selectedParticipants, setSelectedParticipants] = useState<Participant[]>([]);
     const [category, setCategory] = useState<string>('Tautas');
     const [chartData, setChartData] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
@@ -392,9 +320,17 @@ export default function RaceComparison() {
     // Display names that may be swapped to show faster runner first
     const [displayP1Name, setDisplayP1Name] = useState<string | null>(null);
     const [displayP2Name, setDisplayP2Name] = useState<string | null>(null);
+    const [displayP3Name, setDisplayP3Name] = useState<string | null>(null);
+    const [displayP4Name, setDisplayP4Name] = useState<string | null>(null);
 
-    // Track whether participants were swapped
-    const [isSwapped, setIsSwapped] = useState(false);
+    const p1 = selectedParticipants[0] ?? null;
+    const p2 = selectedParticipants[1] ?? null;
+
+    useEffect(() => {
+        if (selectedParticipants.length === 1 && plotMode === 'difference') {
+            setPlotMode('individual');
+        }
+    }, [selectedParticipants.length, plotMode]);
 
     // Compute all seasons for color mapping
     const allSeasons = useMemo(() => {
@@ -422,6 +358,16 @@ export default function RaceComparison() {
         return width < 480 ? 10 : width < 768 ? 11 : 12;
     }, [chartKey]);
 
+    // Keep the chart points and tooltips intact, but avoid overlapping X-axis labels.
+    const xAxisInterval = useMemo(() => {
+        const width = window.innerWidth;
+        if (width >= 768) return 0;
+        const maxLabels = width < 480 ? 8 : 12;
+        return chartData.length <= maxLabels
+            ? 0
+            : Math.ceil(chartData.length / maxLabels) - 1;
+    }, [chartData.length, chartKey]);
+
     // Compute Y-axis ticks for difference plot (every 15s or 30s depending on range)
     const { differenceTicks, differenceInterval } = useMemo(() => {
         if (chartData.length === 0) return { differenceTicks: undefined, differenceInterval: 15 };
@@ -440,7 +386,7 @@ export default function RaceComparison() {
     const individualTicks = useMemo(() => {
         if (chartData.length === 0) return undefined;
         const min = 180;
-        const max = Math.ceil(Math.max(...chartData.map(d => Math.max(d.pace1, d.pace2))) / 30) * 30;
+        const max = Math.ceil(Math.max(...chartData.flatMap(d => d.values.map((value: any) => value.pace))) / 30) * 30;
         const ticks = [];
         for (let i = min; i <= max; i += 30) {
             ticks.push(i);
@@ -450,7 +396,7 @@ export default function RaceComparison() {
 
     const pointsTicks = useMemo(() => {
         if (chartData.length === 0) return undefined;
-        const max = Math.max(...chartData.flatMap(d => [d.p1Points, d.p2Points]));
+        const max = Math.max(...chartData.flatMap(d => d.values.map((value: any) => value.points)));
         const interval = max > 500 ? 500 : 100;
         const ticks = [];
         for (let i = 0; i <= Math.ceil(max / interval) * interval; i += interval) {
@@ -461,7 +407,7 @@ export default function RaceComparison() {
 
     const placeTicks = useMemo(() => {
         if (chartData.length === 0) return undefined;
-        const max = Math.max(...chartData.flatMap(d => [d.p1OverallPlace, d.p2OverallPlace]));
+        const max = Math.max(...chartData.flatMap(d => d.values.map((value: any) => value.overallPlace)));
         return Array.from({ length: max }, (_, i) => i + 1);
     }, [chartData]);
 
@@ -482,47 +428,61 @@ export default function RaceComparison() {
 
     useEffect(() => {
         const fetchData = async () => {
-            if (!p1 || !p2) {
+            const selected = selectedParticipants;
+            if (selected.length < 1) {
                 setChartData([]);
                 setDisplayP1Name(null);
                 setDisplayP2Name(null);
-                setIsSwapped(false);
+                setDisplayP3Name(null);
+                setDisplayP4Name(null);
                 return;
             }
 
             setLoading(true);
             try {
-                const [response1, response2] = await Promise.all([
-                    fetch(`/api/history?id=${p1.id}`).then(res => res.json()) as Promise<any>,
-                    fetch(`/api/history?id=${p2.id}`).then(res => res.json()) as Promise<any>
-                ]);
+                const responses = await Promise.all(selected.map(participant =>
+                    fetch(`/api/history?name=${encodeURIComponent(participant.name)}&distance=${encodeURIComponent(category)}`)
+                        .then(async res => {
+                            if (!res.ok) {
+                                throw new Error(`History request failed: ${res.status}`);
+                            }
+                            return res.json();
+                        }) as Promise<any>
+                ));
 
-                // Transform API response to HistoryResponse format and add category field to races
-                const hist1: HistoryResponse = {
-                    name: response1.participant.name,
-                    races: response1.races.map((race: any) => ({
+                const histories: HistoryResponse[] = responses.map(response => ({
+                    name: response.participant.name,
+                    races: response.races.map((race: any) => ({
                         ...race,
-                        category: response1.participant.distance
+                        category: response.participant.distance
                     }))
-                };
+                }));
 
-                const hist2: HistoryResponse = {
-                    name: response2.participant.name,
-                    races: response2.races.map((race: any) => ({
-                        ...race,
-                        category: response2.participant.distance
-                    }))
-                };
+                let commonRaces = compareMultipleRaces(histories, category).map(race => ({
+                    ...race,
+                    values: race.participants,
+                    p1Time: race.participants[0].time,
+                    p2Time: race.participants[1]?.time ?? '',
+                    pace1: race.participants[0].pace,
+                    pace2: race.participants[1]?.pace ?? 0,
+                    p1Points: race.participants[0].points,
+                    p2Points: race.participants[1]?.points ?? 0,
+                    p1OverallPlace: race.participants[0].overallPlace,
+                    p2OverallPlace: race.participants[1]?.overallPlace ?? 0,
+                    diff: race.participants[1]
+                        ? (parseTime(race.participants[0].time) ?? 0) - (parseTime(race.participants[1].time) ?? 0)
+                        : 0,
+                    paceDiff: race.participants[1] ? race.participants[0].pace - race.participants[1].pace : 0
+                }));
+                let finalNames = selected.map(participant => participant.name);
+                if (selected.length === 1) {
+                    setPlotMode('individual');
+                }
 
-                let commonRaces = compareRaces(hist1, hist2, category);
-                let finalP1Name = p1.name;
-                let finalP2Name = p2.name;
-                let swapped = false;
-
-                // Determine if we should swap runners so the faster one (more wins) has positive y-axis
-                if (commonRaces.length > 0) {
-                    const p1Wins = commonRaces.filter(r => r.diff < 0).length;
-                    const p2Wins = commonRaces.filter(r => r.diff > 0).length;
+                // Preserve the existing faster-runner-first behavior for two participants.
+                if (selected.length === 2 && commonRaces.length > 0) {
+                    const p1Wins = commonRaces.filter(r => r.paceDiff < 0).length;
+                    const p2Wins = commonRaces.filter(r => r.paceDiff > 0).length;
 
                     // If p1 has more wins, swap both data and names
                     if (p1Wins > p2Wins) {
@@ -536,29 +496,36 @@ export default function RaceComparison() {
                             p2Points: race.p1Points,
                             p1OverallPlace: race.p2OverallPlace,
                             p2OverallPlace: race.p1OverallPlace,
-                            diff: -race.diff
+                            values: [race.values[1], race.values[0]],
+                            diff: -race.diff,
+                            paceDiff: -race.paceDiff
                         }));
-                        // Swap names as well
-                        finalP1Name = p2.name;
-                        finalP2Name = p1.name;
-                        swapped = true;
+                        finalNames = [selected[1].name, selected[0].name];
                     }
                 }
 
-                setDisplayP1Name(finalP1Name);
-                setDisplayP2Name(finalP2Name);
-                setIsSwapped(swapped);
+                setDisplayP1Name(finalNames[0] ?? null);
+                setDisplayP2Name(finalNames[1] ?? null);
+                setDisplayP3Name(finalNames[2] ?? null);
+                setDisplayP4Name(finalNames[3] ?? null);
                 setChartData(commonRaces);
             } catch (error) {
                 console.error("Error comparing:", error);
+                setChartData([]);
+                setDisplayP1Name(null);
+                setDisplayP2Name(null);
+                setDisplayP3Name(null);
+                setDisplayP4Name(null);
             } finally {
                 setLoading(false);
             }
         };
 
         fetchData();
-    }, [p1?.id, p2?.id, category]);
+    }, [selectedParticipants.map(participant => participant.id).join(','), category]);
 
+    const displayNames = selectedParticipants
+        .map((participant, index) => [displayP1Name, displayP2Name, displayP3Name, displayP4Name][index] || participant.name);
 
     return (
         <div className="race-comparison-container">
@@ -597,33 +564,15 @@ export default function RaceComparison() {
 
             {/* Participant Selection */}
             <div className="participant-selection-container">
-                {/* Search inputs row */}
                 <div className="participant-selection-row">
-                    <div className="participant-selector-wrapper">
-                        <ParticipantSelector
-                            label="1. dalībnieks"
-                            onSelect={setP1}
-                            selectedParticipant={p1}
-                            accentColor="#00AEEF"
-                            distance={category}
-                        />
-                    </div>
-
-                    <div className="vs-divider">
-                        <div className="glass vs-badge">
-                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B' }}>VS</span>
-                        </div>
-                    </div>
-
-                    <div className="participant-selector-wrapper">
-                        <ParticipantSelector
-                            label="2. dalībnieks"
-                            onSelect={setP2}
-                            selectedParticipant={p2}
-                            accentColor="#F97316"
-                            distance={category}
-                        />
-                    </div>
+                    <ParticipantSelector
+                        label="Dalībnieki"
+                        selectedParticipants={selectedParticipants}
+                        onParticipantsChange={setSelectedParticipants}
+                        maxParticipants={5}
+                        accentColor="#00AEEF"
+                        distance={category}
+                    />
                 </div>
             </div>
 
@@ -648,7 +597,7 @@ export default function RaceComparison() {
             )}
 
             {/* Empty State */}
-            {!loading && (!p1 || !p2) && (
+            {!loading && selectedParticipants.length < 1 && (
                 <div style={{
                     flex: 1,
                     display: 'flex',
@@ -673,13 +622,13 @@ export default function RaceComparison() {
                         Rezultātu salīdzinājums
                     </h2>
                     <p style={{ color: '#64748B', maxWidth: '400px' }}>
-                        Izvēlies divus dalībniekus, lai salīdzinātu viņu rezultātus
+                         Izvēlies dalībniekus, lai apskatītu rezultātus vai salīdzinātu tos
                     </p>
                 </div>
             )}
 
             {/* No Common Races */}
-            {!loading && p1 && p2 && chartData.length === 0 && (
+            {!loading && selectedParticipants.length >= 1 && chartData.length === 0 && (
                 <div style={{
                     flex: 1,
                     display: 'flex',
@@ -704,13 +653,15 @@ export default function RaceComparison() {
                         Nav kopīgu skrējienu
                     </h3>
                     <p style={{ color: '#64748B', maxWidth: '400px' }}>
-                        {displayP1Name || p1?.name} un {displayP2Name || p2?.name} nav piedalījušies kopīgos {category} klases skrējienos.
+                        {selectedParticipants.length === 1
+                            ? `${displayP1Name || p1?.name} nav atrasti ${category} klases skrējieni.`
+                            : `${displayP1Name || p1?.name} un ${displayP2Name || p2?.name} nav piedalījušies kopīgos ${category} klases skrējienos.`}
                     </p>
                 </div>
             )}
 
             {/* Chart */}
-            {!loading && p1 && p2 && chartData.length > 0 && (
+            {!loading && selectedParticipants.length >= 1 && chartData.length > 0 && (
                 <div style={{
                     flex: 1,
                     display: 'flex',
@@ -718,11 +669,19 @@ export default function RaceComparison() {
                     minHeight: 0
                 }}>
                     {/* Stats Summary */}
-                    <StatsSummary p1Name={displayP1Name || p1!.name} p2Name={displayP2Name || p2!.name} chartData={chartData} plotMode={plotMode} />
+                    <StatsSummary
+                        participantNames={displayNames}
+                        chartData={chartData}
+                        plotMode={plotMode}
+                    />
 
                     {/* Plot Mode Toggle - above chart container */}
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
-                        <PlotModeToggle value={plotMode} onChange={setPlotMode} />
+                        <PlotModeToggle
+                            value={plotMode}
+                            onChange={setPlotMode}
+                            allowDifference={selectedParticipants.length > 1}
+                        />
                     </div>
 
                     {/* Chart Container */}
@@ -773,7 +732,7 @@ export default function RaceComparison() {
                                         angle={-30}
                                         textAnchor="end"
                                         height={45}
-                                        interval={0}
+                                        interval={xAxisInterval}
                                     />
 
                                     <YAxis
@@ -829,7 +788,7 @@ export default function RaceComparison() {
                                     />
 
                                     <Tooltip
-                                        content={<CustomTooltip p1Name={displayP1Name || p1!.name} p2Name={displayP2Name || p2!.name} originalP1Name={p1!.name} originalP2Name={p2!.name} allSeasons={allSeasons} plotMode={plotMode} />}
+                                        content={<CustomTooltip participantNames={displayNames} allSeasons={allSeasons} plotMode={plotMode} />}
                                         cursor={{ stroke: '#94A3B8', strokeDasharray: '4 4' }}
                                     />
 
@@ -842,43 +801,24 @@ export default function RaceComparison() {
                                             dot={createCustomDot(allSeasons)}
                                             activeDot={createCustomActiveDot(allSeasons)}
                                         />
-                                    ) : plotMode === 'individual' ? (
-                                        <>
-                                            <Line
-                                                type="monotone"
-                                                dataKey="pace1"
-                                                stroke={isSwapped ? "#F97316" : "#00AEEF"}
-                                                strokeWidth={3}
-                                                dot={createCustomDot(allSeasons)}
-                                                activeDot={createCustomActiveDot(allSeasons)}
-                                            />
-                                            <Line
-                                                type="monotone"
-                                                dataKey="pace2"
-                                                stroke={isSwapped ? "#00AEEF" : "#F97316"}
-                                                strokeWidth={3}
-                                                dot={createCustomDot(allSeasons)}
-                                                activeDot={createCustomActiveDot(allSeasons)}
-                                            />
-                                        </>
                                     ) : (
                                         <>
-                                            <Line
-                                                type="monotone"
-                                                dataKey={plotMode === 'points' ? 'p1Points' : 'p1OverallPlace'}
-                                                stroke={isSwapped ? "#F97316" : "#00AEEF"}
-                                                strokeWidth={3}
-                                                dot={createCustomDot(allSeasons)}
-                                                activeDot={createCustomActiveDot(allSeasons)}
-                                            />
-                                            <Line
-                                                type="monotone"
-                                                dataKey={plotMode === 'points' ? 'p2Points' : 'p2OverallPlace'}
-                                                stroke={isSwapped ? "#00AEEF" : "#F97316"}
-                                                strokeWidth={3}
-                                                dot={createCustomDot(allSeasons)}
-                                                activeDot={createCustomActiveDot(allSeasons)}
-                                            />
+                                            {selectedParticipants.map((_, index) => (
+                                                <Line
+                                                    key={index}
+                                                    type="monotone"
+                                                    dataKey={(data: any) => {
+                                                        const value = data.values[index];
+                                                        if (plotMode === 'individual') return value.pace;
+                                                        if (plotMode === 'points') return value.points;
+                                                        return value.overallPlace;
+                                                    }}
+                                                    stroke={PARTICIPANT_COLORS[index]}
+                                                    strokeWidth={3}
+                                                    dot={createCustomDot(allSeasons)}
+                                                    activeDot={createCustomActiveDot(allSeasons)}
+                                                />
+                                            ))}
                                         </>
                                     )}
                                 </LineChart>
