@@ -37,6 +37,31 @@ function normalizePlace(value: number | string | undefined): number {
 }
 
 /**
+ * Participant profile pages contain all of a participant's races, even when
+ * the profile was reached from a category-specific standings page. The group
+ * code identifies the category, but its format changed between seasons.
+ */
+export function raceBelongsToDistance(race: Race, distance: string, season: string): boolean {
+  const group = race.Grupa?.trim().toUpperCase() ?? '';
+  if (!group) return true;
+
+  if (/-TAU$/.test(group)) return distance === 'Tautas';
+  if (/-SPO$/.test(group)) return distance === 'Sporta';
+
+  // 2018/19 used category-first codes: TV-2/TS-2 vs SV-2/SS-2.
+  if (season === '2018-2019') {
+    return distance === 'Tautas' ? group.startsWith('T') : group.startsWith('S');
+  }
+
+  // From 2019/20 onward the category is the second letter: VT/ST vs VS/SS.
+  if (/^[A-Z]T(?:-|$)/.test(group)) return distance === 'Tautas';
+  if (/^[A-Z]S(?:-|$)/.test(group)) return distance === 'Sporta';
+
+  // Keep unrecognised legacy/test rows rather than silently discarding data.
+  return true;
+}
+
+/**
  * Select canonical name from list of variants
  * Priority: more Latvian chars > natural casing > alphabetical
  */
@@ -110,7 +135,7 @@ export function normalizeData(dataDir: string): {
           registry.get(key)!.push({
             name: p.name,
             link: p.link,
-            races: p.races,
+            races: p.races.filter(race => raceBelongsToDistance(race, distance, season)),
             season,
             distance,
             gender

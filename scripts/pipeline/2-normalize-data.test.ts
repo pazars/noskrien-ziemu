@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { normalizeData, selectCanonicalName } from './2-normalize-data';
+import { normalizeData, raceBelongsToDistance, selectCanonicalName } from './2-normalize-data';
 
 describe('Data normalization', () => {
   const testDataDir = path.resolve('test-data-temp');
@@ -37,6 +37,26 @@ describe('Data normalization', () => {
     it('should handle complex case', () => {
       const names = ['Kristaps Berzins', 'KRISTAPS BĒRZIŅŠ', 'Kristaps Bērziņš'];
       expect(selectCanonicalName(names)).toBe('Kristaps Bērziņš');
+    });
+  });
+
+  describe('raceBelongsToDistance', () => {
+    it('should separate 2017/18 Tau and Spo group suffixes', () => {
+      expect(raceBelongsToDistance({ Grupa: 'V2-Tau' } as any, 'Tautas', '2017-2018')).toBe(true);
+      expect(raceBelongsToDistance({ Grupa: 'V2-Tau' } as any, 'Sporta', '2017-2018')).toBe(false);
+      expect(raceBelongsToDistance({ Grupa: 'V2-Spo' } as any, 'Sporta', '2017-2018')).toBe(true);
+    });
+
+    it('should support category-first codes from 2018/19', () => {
+      expect(raceBelongsToDistance({ Grupa: 'TV-2' } as any, 'Tautas', '2018-2019')).toBe(true);
+      expect(raceBelongsToDistance({ Grupa: 'SV-2' } as any, 'Tautas', '2018-2019')).toBe(false);
+      expect(raceBelongsToDistance({ Grupa: 'SV-2' } as any, 'Sporta', '2018-2019')).toBe(true);
+    });
+
+    it('should support category-second codes from 2019/20 onward', () => {
+      expect(raceBelongsToDistance({ Grupa: 'VT-30' } as any, 'Tautas', '2019-2020')).toBe(true);
+      expect(raceBelongsToDistance({ Grupa: 'VS-30' } as any, 'Tautas', '2019-2020')).toBe(false);
+      expect(raceBelongsToDistance({ Grupa: 'VS-30' } as any, 'Sporta', '2019-2020')).toBe(true);
     });
   });
 
