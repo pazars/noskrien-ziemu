@@ -65,17 +65,26 @@ export default {
         // Get full history by ID (returns participant data + races)
         if (url.pathname === "/api/history") {
             const id = url.searchParams.get("id");
-            if (!id) {
-                return Response.json({ error: "ID required" }, { status: 400, headers });
+            const name = url.searchParams.get("name");
+            const distance = url.searchParams.get("distance");
+            if (!id && !(name && distance)) {
+                return Response.json({ error: "ID or name and distance required" }, { status: 400, headers });
             }
 
             try {
                 // Get participant data
-                const participant = await env.DB.prepare(`
+                const participant = id
+                    ? await env.DB.prepare(`
                     SELECT id, name, gender, distance, normalized_name
                     FROM participants
                     WHERE id = ?
-                `).bind(id).first();
+                `).bind(id).first()
+                    : await env.DB.prepare(`
+                        SELECT id, name, gender, distance, normalized_name
+                        FROM participants
+                        WHERE normalized_name = ? AND distance = ?
+                        LIMIT 1
+                    `).bind(normalizeLatvian(name!).toLowerCase(), distance).first();
 
                 if (!participant) {
                     return Response.json({ error: "Participant not found" }, { status: 404, headers });
@@ -88,7 +97,7 @@ export default {
                     FROM races
                     WHERE participant_id = ?
                     ORDER BY date ASC
-                `).bind(id).all();
+                `).bind(participant.id).all();
 
                 return Response.json({ participant, races }, { headers });
             } catch (e) {
