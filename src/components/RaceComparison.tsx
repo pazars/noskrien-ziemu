@@ -4,8 +4,8 @@ import {
     ResponsiveContainer, ReferenceLine
 } from 'recharts';
 import ParticipantSelector, { type Participant } from './ParticipantSelector';
-import { compareRaces, type HistoryResponse } from '../utils/comparison';
-import { Snowflake, Minus, Loader2, Info } from 'lucide-react';
+import { compareRaces, parseTime, type HistoryResponse } from '../utils/comparison';
+import { Snowflake, Minus, Loader2 } from 'lucide-react';
 
 // High-contrast season colors that rotate
 const SEASON_COLOR_PALETTE = [
@@ -720,32 +720,9 @@ export default function RaceComparison() {
                     {/* Stats Summary */}
                     <StatsSummary p1Name={displayP1Name || p1!.name} p2Name={displayP2Name || p2!.name} chartData={chartData} plotMode={plotMode} />
 
-                    {/* Preliminary banner + Plot Mode Toggle - above chart container */}
-                    <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        marginBottom: '8px',
-                        position: 'relative'
-                    }}>
-                        <div style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            fontSize: '12px',
-                            color: '#92400E',
-                            fontWeight: 500,
-                            background: 'rgba(251, 191, 36, 0.12)',
-                            border: '1px solid rgba(251, 191, 36, 0.3)',
-                            borderRadius: '6px',
-                            padding: '4px 10px'
-                        }}>
-                            <Info style={{ width: '14px', height: '14px', flexShrink: 0 }} />
-                            <span>Ļaudonas (8. feb.) rezultāti provizoriski</span>
-                        </div>
-                        <div style={{ position: 'absolute', right: '8px' }}>
-                            <PlotModeToggle value={plotMode} onChange={setPlotMode} />
-                        </div>
+                    {/* Plot Mode Toggle - above chart container */}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+                        <PlotModeToggle value={plotMode} onChange={setPlotMode} />
                     </div>
 
                     {/* Chart Container */}
