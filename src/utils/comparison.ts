@@ -6,6 +6,8 @@ export interface Race {
     location: string;
     season: string;
     category?: string;
+    points?: number;
+    overall_place?: number;
 }
 
 export interface HistoryResponse {
@@ -106,6 +108,10 @@ export function compareRaces(hist1: HistoryResponse, hist2: HistoryResponse, cat
                                     diff,
                                     p1Time: r1.result,
                                     p2Time: r2.result,
+                                    p1Points: r1.points ?? 0,
+                                    p2Points: r2.points ?? 0,
+                                    p1OverallPlace: r1.overall_place ?? 0,
+                                    p2OverallPlace: r2.overall_place ?? 0,
                                     distance: r1.km
                                 });
                             }

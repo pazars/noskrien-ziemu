@@ -37,12 +37,26 @@ const formatPaceDiff = (diff: number) => {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
 };
 
+const formatPace = (pace: number) => {
+    const roundedPace = Math.round(pace);
+    const mins = Math.floor(roundedPace / 60);
+    const secs = roundedPace % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+};
+
 // Custom tooltip
-const CustomTooltip = ({ active, payload, p1Name, p2Name, originalP1Name, originalP2Name, allSeasons }: any) => {
+const CustomTooltip = ({ active, payload, p1Name, p2Name, originalP1Name, originalP2Name, allSeasons, plotMode }: any) => {
     if (!active || !payload || !payload.length) return null;
 
     const data = payload[0].payload;
     const diff = data.diff;
+    const resultDiff = parseTime(data.p1Time)! - parseTime(data.p2Time)!;
+    const displayedDiff = plotMode === 'individual' ? diff : plotMode === 'points'
+        ? data.p1Points - data.p2Points
+        : plotMode === 'overall_place'
+            ? data.p1OverallPlace - data.p2OverallPlace
+            : resultDiff;
+    const p1Better = plotMode === 'points' ? displayedDiff > 0 : displayedDiff < 0;
 
     // Determine colors based on which original person each display name corresponds to
     const p1Color = p1Name === originalP1Name ? '#00AEEF' : '#F97316';
@@ -65,23 +79,55 @@ const CustomTooltip = ({ active, payload, p1Name, p2Name, originalP1Name, origin
 
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '14px' }}>
                 <span style={{ color: p1Color, fontWeight: 500 }}>{p1Name}</span>
-                <span style={{ color: '#1E293B', fontFamily: 'JetBrains Mono, monospace', fontWeight: 500 }}>{data.p1Time}</span>
+                <span style={{ color: '#1E293B', fontFamily: 'JetBrains Mono, monospace', fontWeight: 500 }}>
+                    {plotMode === 'individual' ? formatPace(data.pace1)
+                        : plotMode === 'points' ? data.p1Points
+                            : plotMode === 'overall_place' ? data.p1OverallPlace
+                                : data.p1Time}
+                </span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', fontSize: '14px' }}>
                 <span style={{ color: p2Color, fontWeight: 500 }}>{p2Name}</span>
-                <span style={{ color: '#1E293B', fontFamily: 'JetBrains Mono, monospace', fontWeight: 500 }}>{data.p2Time}</span>
+                <span style={{ color: '#1E293B', fontFamily: 'JetBrains Mono, monospace', fontWeight: 500 }}>
+                    {plotMode === 'individual' ? formatPace(data.pace2)
+                        : plotMode === 'points' ? data.p2Points
+                            : plotMode === 'overall_place' ? data.p2OverallPlace
+                                : data.p2Time}
+                </span>
             </div>
 
             <div style={{
                 textAlign: 'center',
                 padding: '8px',
                 borderRadius: '8px',
-                background: diff < 0 ? `rgba(${p1Color === '#00AEEF' ? '0, 174, 239' : '249, 115, 22'}, 0.1)` : diff > 0 ? `rgba(${p2Color === '#F97316' ? '249, 115, 22' : '0, 174, 239'}, 0.1)` : 'rgba(100, 116, 139, 0.1)',
-                color: diff < 0 ? p1Color : diff > 0 ? p2Color : '#64748B',
+                background: displayedDiff !== 0 ? (p1Better
+                    ? `rgba(${p1Color === '#00AEEF' ? '0, 174, 239' : '249, 115, 22'}, 0.1)`
+                    : `rgba(${p2Color === '#F97316' ? '249, 115, 22' : '0, 174, 239'}, 0.1)`)
+                    : 'rgba(100, 116, 139, 0.1)',
+                color: displayedDiff !== 0 ? (p1Better ? p1Color : p2Color) : '#64748B',
                 fontSize: '13px',
                 fontWeight: 600
             }}>
-                {formatPaceDiff(diff)} /km
+                <div style={{ fontSize: '11px', fontWeight: 500, marginBottom: '3px', opacity: 0.8 }}>
+                    {plotMode === 'individual' ? 'Tempa starpība'
+                        : plotMode === 'points' ? 'Punktu starpība'
+                            : plotMode === 'overall_place' ? 'Vietu starpība'
+                                : 'Rezultātu starpība'}
+                </div>
+                <div>{displayedDiff === 0
+                    ? (plotMode === 'individual' ? 'Vienāds temps'
+                        : plotMode === 'points' ? 'Vienāds punktu skaits'
+                            : plotMode === 'overall_place' ? 'Vienāda vieta'
+                                : 'Vienāds rezultāts')
+                    : plotMode === 'points' || plotMode === 'overall_place'
+                        ? Math.abs(displayedDiff)
+                        : formatPaceDiff(displayedDiff)}</div>
+                {displayedDiff !== 0 && (
+                    <div style={{ fontSize: '11px', fontWeight: 500, marginTop: '3px', opacity: 0.8 }}>
+                        {plotMode === 'points' ? 'Vairāk punktu: ' : plotMode === 'overall_place' ? 'Labāka vieta: ' : 'Ātrāks: '}
+                        {p1Better ? p1Name : p2Name}
+                    </div>
+                )}
             </div>
         </div>
     );
@@ -176,13 +222,20 @@ const CategoryToggle = ({ value, onChange }: { value: string; onChange: (v: stri
 };
 
 // Plot Mode Toggle Component
-const PlotModeToggle = ({ value, onChange }: { value: 'difference' | 'individual'; onChange: (v: 'difference' | 'individual') => void }) => {
+type PlotMode = 'difference' | 'individual' | 'points' | 'overall_place';
+
+const PlotModeToggle = ({ value, onChange }: { value: PlotMode; onChange: (v: PlotMode) => void }) => {
     const diffRef = useRef<HTMLSpanElement>(null);
     const indivRef = useRef<HTMLSpanElement>(null);
+    const pointsRef = useRef<HTMLSpanElement>(null);
+    const placeRef = useRef<HTMLSpanElement>(null);
     const [sliderStyle, setSliderStyle] = useState({ left: 4, width: 0 });
 
     useLayoutEffect(() => {
-        const activeRef = value === 'difference' ? diffRef : indivRef;
+        const activeRef = value === 'difference' ? diffRef
+            : value === 'individual' ? indivRef
+                : value === 'points' ? pointsRef
+                    : placeRef;
         if (activeRef.current) {
             setSliderStyle({
                 left: activeRef.current.offsetLeft,
@@ -206,27 +259,43 @@ const PlotModeToggle = ({ value, onChange }: { value: 'difference' | 'individual
                 onClick={() => onChange('difference')}
                 style={{ padding: '6px 14px' }}
             >
-                Starpība
+                Rezultāts
             </span>
             <span
                 ref={indivRef}
                 className={`toggle-option ${value === 'individual' ? 'active' : ''}`}
                 onClick={() => onChange('individual')}
-                style={{ padding: '6px 14px' }}
+                style={{ padding: '6px 10px' }}
             >
                 Temps
+            </span>
+            <span
+                ref={pointsRef}
+                className={`toggle-option ${value === 'points' ? 'active' : ''}`}
+                onClick={() => onChange('points')}
+                style={{ padding: '6px 10px' }}
+            >
+                Punkti
+            </span>
+            <span
+                ref={placeRef}
+                className={`toggle-option ${value === 'overall_place' ? 'active' : ''}`}
+                onClick={() => onChange('overall_place')}
+                style={{ padding: '6px 10px' }}
+            >
+                Vieta
             </span>
         </div>
     );
 };
 
 // Stats Summary Component
-const StatsSummary = ({ p1Name, p2Name, chartData }: { p1Name: string; p2Name: string; chartData: any[] }) => {
+const StatsSummary = ({ p1Name, p2Name, chartData, plotMode }: { p1Name: string; p2Name: string; chartData: any[]; plotMode: PlotMode }) => {
     const stats = useMemo(() => {
-        const p1Wins = chartData.filter(d => d.diff < 0).length;
-        const p2Wins = chartData.filter(d => d.diff > 0).length;
+        const p1Wins = chartData.filter(d => plotMode === 'points' ? d.p1Points > d.p2Points : plotMode === 'overall_place' ? d.p1OverallPlace < d.p2OverallPlace : d.diff < 0).length;
+        const p2Wins = chartData.filter(d => plotMode === 'points' ? d.p2Points > d.p1Points : plotMode === 'overall_place' ? d.p2OverallPlace < d.p1OverallPlace : d.diff > 0).length;
         return { p1Wins, p2Wins };
-    }, [chartData]);
+    }, [chartData, plotMode]);
 
     return (
         <div style={{
@@ -317,7 +386,7 @@ export default function RaceComparison() {
     const [category, setCategory] = useState<string>('Tautas');
     const [chartData, setChartData] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
-    const [plotMode, setPlotMode] = useState<'difference' | 'individual'>('difference');
+    const [plotMode, setPlotMode] = useState<PlotMode>('difference');
     const [chartKey, setChartKey] = useState(0);
 
     // Display names that may be swapped to show faster runner first
@@ -377,6 +446,23 @@ export default function RaceComparison() {
             ticks.push(i);
         }
         return ticks;
+    }, [chartData]);
+
+    const pointsTicks = useMemo(() => {
+        if (chartData.length === 0) return undefined;
+        const max = Math.max(...chartData.flatMap(d => [d.p1Points, d.p2Points]));
+        const interval = max > 500 ? 500 : 100;
+        const ticks = [];
+        for (let i = 0; i <= Math.ceil(max / interval) * interval; i += interval) {
+            ticks.push(i);
+        }
+        return ticks;
+    }, [chartData]);
+
+    const placeTicks = useMemo(() => {
+        if (chartData.length === 0) return undefined;
+        const max = Math.max(...chartData.flatMap(d => [d.p1OverallPlace, d.p2OverallPlace]));
+        return Array.from({ length: max }, (_, i) => i + 1);
     }, [chartData]);
 
     // Handle screen rotation and resize - force chart to re-render
@@ -446,6 +532,10 @@ export default function RaceComparison() {
                             pace2: race.pace1,
                             p1Time: race.p2Time,
                             p2Time: race.p1Time,
+                            p1Points: race.p2Points,
+                            p2Points: race.p1Points,
+                            p1OverallPlace: race.p2OverallPlace,
+                            p2OverallPlace: race.p1OverallPlace,
                             diff: -race.diff
                         }));
                         // Swap names as well
@@ -628,7 +718,7 @@ export default function RaceComparison() {
                     minHeight: 0
                 }}>
                     {/* Stats Summary */}
-                    <StatsSummary p1Name={displayP1Name || p1!.name} p2Name={displayP2Name || p2!.name} chartData={chartData} />
+                    <StatsSummary p1Name={displayP1Name || p1!.name} p2Name={displayP2Name || p2!.name} chartData={chartData} plotMode={plotMode} />
 
                     {/* Preliminary banner + Plot Mode Toggle - above chart container */}
                     <div style={{
@@ -709,65 +799,60 @@ export default function RaceComparison() {
                                         interval={0}
                                     />
 
-                                    {plotMode === 'difference' ? (
-                                        <YAxis
-                                            stroke="#CBD5E1"
-                                            tick={{ fill: '#64748B', fontSize: tickFontSize }}
-                                            tickLine={{ stroke: '#CBD5E1' }}
-                                            axisLine={{ stroke: '#CBD5E1' }}
-                                            domain={[
-                                                (dataMin: number) => Math.min(0, Math.floor(dataMin / differenceInterval) * differenceInterval),
-                                                (dataMax: number) => Math.max(0, Math.ceil(dataMax / differenceInterval) * differenceInterval)
-                                            ]}
-                                            ticks={differenceTicks}
-                                            tickFormatter={(val) => {
+                                    <YAxis
+                                        stroke="#CBD5E1"
+                                        tick={{ fill: '#64748B', fontSize: tickFontSize }}
+                                        tickLine={{ stroke: '#CBD5E1' }}
+                                        axisLine={{ stroke: '#CBD5E1' }}
+                                        reversed={plotMode === 'overall_place'}
+                                        domain={
+                                            plotMode === 'difference'
+                                                ? [
+                                                    (dataMin: number) => Math.min(0, Math.floor(dataMin / differenceInterval) * differenceInterval),
+                                                    (dataMax: number) => Math.max(0, Math.ceil(dataMax / differenceInterval) * differenceInterval)
+                                                ]
+                                                : plotMode === 'individual'
+                                                    ? [180, (dataMax: number) => Math.ceil(dataMax / 30) * 30]
+                                                    : plotMode === 'points'
+                                                        ? [0, (dataMax: number) => Math.ceil(dataMax / 100) * 100]
+                                                        : [1, (dataMax: number) => Math.max(1, Math.ceil(dataMax))]
+                                        }
+                                        ticks={
+                                            plotMode === 'difference' ? differenceTicks
+                                                : plotMode === 'individual' ? individualTicks
+                                                    : plotMode === 'points' ? pointsTicks
+                                                        : placeTicks
+                                        }
+                                        tickFormatter={(val) => {
+                                            if (plotMode === 'difference') {
                                                 const absVal = Math.abs(Math.round(val));
                                                 const sign = val > 0 ? '+' : val < 0 ? '-' : '';
                                                 const mins = Math.floor(absVal / 60);
                                                 const secs = absVal % 60;
-                                                if (mins > 0) {
-                                                    return `${sign}${mins}:${secs.toString().padStart(2, '0')}`;
-                                                }
-                                                return `${sign}${secs}`;
-                                            }}
-                                            label={{
-                                                value: 'Tempa starpība',
-                                                angle: -90,
-                                                position: 'center',
-                                                fill: '#64748B',
-                                                fontSize: labelFontSize,
-                                                dx: -20
-                                            }}
-                                        />
-                                    ) : (
-                                        <YAxis
-                                            stroke="#CBD5E1"
-                                            tick={{ fill: '#64748B', fontSize: tickFontSize }}
-                                            tickLine={{ stroke: '#CBD5E1' }}
-                                            axisLine={{ stroke: '#CBD5E1' }}
-                                            domain={[
-                                                180, // 3:00 min/km - nobody will average faster than this
-                                                (dataMax: number) => Math.ceil(dataMax / 30) * 30
-                                            ]}
-                                            ticks={individualTicks}
-                                            tickFormatter={(val) => {
+                                                return mins > 0 ? `${sign}${mins}:${secs.toString().padStart(2, '0')}` : `${sign}${secs}`;
+                                            }
+                                            if (plotMode === 'individual') {
                                                 const mins = Math.floor(val / 60);
                                                 const secs = val % 60;
                                                 return `${mins}:${secs.toString().padStart(2, '0')}`;
-                                            }}
-                                            label={{
-                                                value: 'Pace /km',
-                                                angle: -90,
-                                                position: 'center',
-                                                fill: '#64748B',
-                                                fontSize: labelFontSize,
-                                                dx: -20
-                                            }}
-                                        />
-                                    )}
+                                            }
+                                            return `${val}`;
+                                        }}
+                                        label={{
+                                            value: plotMode === 'difference' ? 'Rezultātu starpība'
+                                                : plotMode === 'individual' ? 'Temps min/km'
+                                                    : plotMode === 'points' ? 'Punkti'
+                                                        : 'Vieta absolūtajā ieskaitē',
+                                            angle: -90,
+                                            position: 'center',
+                                            fill: '#64748B',
+                                            fontSize: labelFontSize,
+                                            dx: -20
+                                        }}
+                                    />
 
                                     <Tooltip
-                                        content={<CustomTooltip p1Name={displayP1Name || p1!.name} p2Name={displayP2Name || p2!.name} originalP1Name={p1!.name} originalP2Name={p2!.name} allSeasons={allSeasons} />}
+                                        content={<CustomTooltip p1Name={displayP1Name || p1!.name} p2Name={displayP2Name || p2!.name} originalP1Name={p1!.name} originalP2Name={p2!.name} allSeasons={allSeasons} plotMode={plotMode} />}
                                         cursor={{ stroke: '#94A3B8', strokeDasharray: '4 4' }}
                                     />
 
@@ -780,7 +865,7 @@ export default function RaceComparison() {
                                             dot={createCustomDot(allSeasons)}
                                             activeDot={createCustomActiveDot(allSeasons)}
                                         />
-                                    ) : (
+                                    ) : plotMode === 'individual' ? (
                                         <>
                                             <Line
                                                 type="monotone"
@@ -793,6 +878,25 @@ export default function RaceComparison() {
                                             <Line
                                                 type="monotone"
                                                 dataKey="pace2"
+                                                stroke={isSwapped ? "#00AEEF" : "#F97316"}
+                                                strokeWidth={3}
+                                                dot={createCustomDot(allSeasons)}
+                                                activeDot={createCustomActiveDot(allSeasons)}
+                                            />
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Line
+                                                type="monotone"
+                                                dataKey={plotMode === 'points' ? 'p1Points' : 'p1OverallPlace'}
+                                                stroke={isSwapped ? "#F97316" : "#00AEEF"}
+                                                strokeWidth={3}
+                                                dot={createCustomDot(allSeasons)}
+                                                activeDot={createCustomActiveDot(allSeasons)}
+                                            />
+                                            <Line
+                                                type="monotone"
+                                                dataKey={plotMode === 'points' ? 'p2Points' : 'p2OverallPlace'}
                                                 stroke={isSwapped ? "#00AEEF" : "#F97316"}
                                                 strokeWidth={3}
                                                 dot={createCustomDot(allSeasons)}
