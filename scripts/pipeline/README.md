@@ -17,6 +17,18 @@ Normalizes raw JSON data by:
 - Adding `normalized_name` field for search and deduplication
 - Adding `season` field to races (derived from date)
 - Selecting canonical names (prioritizes Latvian chars and natural casing)
+- Filtering races into the correct Tautas or Sporta category using historical
+  `Grupa` codes
+- Preserving the short source participant ID as `source_id`
+
+Participant profile pages contain all of a participant's races, regardless of
+which category standings page linked to the profile. Category filtering must
+therefore happen during normalization. The supported historical group formats
+are:
+
+- `V2-Tau` / `V2-Spo` in 2017/18
+- `TV-2` / `SV-2` in 2018/19
+- `VT-30` / `VS-30` and equivalent codes from 2019/20 onward
 
 **Usage:**
 ```bash
@@ -108,6 +120,34 @@ npm run pipeline:normalize      # Run normalization only
 npm run pipeline:generate-sql   # Run SQL generation only
 npm run pipeline:sync           # Sync new season (full pipeline)
 npm run pipeline:rebuild        # Rebuild database from scratch
+npm run db:reset:local          # Rebuild local D1 from schema and all data
+npm run db:sync:local           # Sync normalized data to local D1
+```
+
+The `db:*:local` commands only access the local Wrangler D1 database. The
+reset command is destructive and recreates the local schema before importing
+all data.
+
+## Full local development stack
+
+To run the built frontend through local Pages Functions and use the Vite
+development server as the browser-facing frontend:
+
+```bash
+npm run build && (npx wrangler pages dev dist --port 8787 --ip 0.0.0.0 --show-interactive-dev-session=false &) && npm run dev -- --host 0.0.0.0
+```
+
+Open `http://localhost:5173`. The Pages API and local D1 binding run on port
+`8787`; Vite proxies `/api` requests to that API.
+
+Alternatively, start the services in separate terminals:
+
+```bash
+# Terminal 1
+npm run dev:api
+
+# Terminal 2
+npm run dev -- --host 0.0.0.0
 ```
 
 ## Data Structure
@@ -153,11 +193,17 @@ Each JSON file contains an array of participants:
 
 After normalization, participants will have:
 - `normalized_name`: Lowercase normalized Latvian name
+- `source_id`: Short stable participant identity from the source result URL
+  (for example, `VA80250698`)
 - `races[].season`: Derived season (e.g., "2023-2024")
 - `races[].Grupa`: Age group for the race
 - `races[].Punkti`: Points earned in the race
 - `races[].Vgr`: Place in the age group
 - `races[].Vdist`: Place in the absolute distance ranking
+
+The database participant identity is `source_id + distance + gender`.
+`normalized_name` is intentionally used for search, not as the sole identity,
+because different people may have the same name.
 
 ## Error Handling
 
