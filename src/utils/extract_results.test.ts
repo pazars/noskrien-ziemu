@@ -138,6 +138,33 @@ describe('Race Results Extraction', () => {
             expect(results).toHaveLength(0);
         });
 
+        it('should parse newer eight-column result tables', () => {
+            const html = `
+                <table border="1">
+                    <tr><th>Header</th></tr>
+                    <tr>
+                        <td>1</td><td>1:58:42</td><td>886</td><td>20.40</td>
+                        <td>05:49</td><td>VS-50</td><td>23.novembris</td><td>Jaunpiebalga</td>
+                    </tr>
+                    <tr>
+                        <td>5</td><td>1:13:43</td><td>1</td><td>9.40</td>
+                        <td>07:50</td><td>VP</td><td>1.marts</td><td>Talsi</td>
+                    </tr>
+                </table>
+            `;
+            const results = extractRaces(html, 2025, 2026);
+            expect(results).toHaveLength(2);
+            expect(results[0]).toMatchObject({
+                Rezultāts: '1:58:42',
+                Punkti: '886',
+                Grupa: 'VS-50',
+                km: '20.40',
+                Datums: '2025-11-23',
+                Vieta: 'Jaunpiebalga'
+            });
+            expect(results[1].Grupa).toBe('VP');
+        });
+
         it('should handle &nbsp; in cells', () => {
             const html = `
                 <table border="1">

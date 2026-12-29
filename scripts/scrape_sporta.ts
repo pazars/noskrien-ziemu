@@ -60,10 +60,14 @@ async function scrapeCategory(yearStart: number, category: 'V' | 'S', seasonStr:
         for (const link of links) {
             count++;
             try {
-                const html = await fetchUrl(link);
+                // Standings pages sometimes retain a participant's profile URL
+                // from the previous season. Always read the profile in the
+                // season currently being scraped.
+                const seasonLink = link.replace(/\/NZ_\d{2}-\d{2}\//i, `/NZ_${seasonStr}/`);
+                const html = await fetchUrl(seasonLink);
                 const name = extractName(html);
                 const races = extractRaces(html, 2000 + yearStart, 2000 + yearEnd);
-                results.push({ name, link, races });
+                results.push({ name, link: seasonLink, races });
             } catch (error) {
                 console.error(`Error processing ${link}:`, error);
             }

@@ -68,6 +68,11 @@ describe('Data normalization', () => {
       expect(raceBelongsToDistance({ Grupa: 'VS-30' } as any, 'Tautas', '2019-2020')).toBe(false);
       expect(raceBelongsToDistance({ Grupa: 'VS-30' } as any, 'Sporta', '2019-2020')).toBe(true);
     });
+
+    it('should exclude walking/hiking groups from both distances', () => {
+      expect(raceBelongsToDistance({ Grupa: 'VP' } as any, 'Sporta', '2025-2026')).toBe(false);
+      expect(raceBelongsToDistance({ Grupa: 'VP-Ceļotājs' } as any, 'Tautas', '2026-2027')).toBe(false);
+    });
   });
 
   describe('normalizeData', () => {

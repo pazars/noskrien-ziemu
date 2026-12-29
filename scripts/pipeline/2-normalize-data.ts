@@ -52,6 +52,9 @@ export function raceBelongsToDistance(race: Race, distance: string, season: stri
   const group = race.Grupa?.trim().toUpperCase() ?? '';
   if (!group) return true;
 
+  // VP is the walking/hiking group, not one of the two race distances.
+  if (/^VP(?:-|$)/.test(group)) return false;
+
   if (/-TAU$/.test(group)) return distance === 'Tautas';
   if (/-SPO$/.test(group)) return distance === 'Sporta';
 
