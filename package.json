@@ -14,7 +14,9 @@
     "pipeline:normalize": "tsx scripts/pipeline/2-normalize-data.ts",
     "pipeline:generate-sql": "tsx scripts/pipeline/3-generate-sql.ts",
     "pipeline:sync": "./scripts/pipeline/sync-new-season.sh",
-    "pipeline:rebuild": "./scripts/pipeline/rebuild-from-scratch.sh"
+    "pipeline:rebuild": "./scripts/pipeline/rebuild-from-scratch.sh",
+    "db:reset:local": "./scripts/pipeline/rebuild-local.sh",
+    "db:sync:local": "./scripts/pipeline/sync-local.sh"
   },
   "dependencies": {
     "lucide-react": "^0.562.0",

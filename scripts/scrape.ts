@@ -86,13 +86,16 @@ async function main() {
         // process.stdout.write(`Processing ${count}/${links.length}: ${link}\r`);
 
         try {
-            const html = await fetchUrl(link);
+            // A standings page can contain a stale profile URL from another
+            // season. Resolve it against the season being scraped.
+            const seasonLink = link.replace(/\/NZ_\d{2}-\d{2}\//i, `/NZ_${String(startYear).slice(-2)}-${String(endYear).slice(-2)}/`);
+            const html = await fetchUrl(seasonLink);
             const name = extractName(html);
             const races = extractRaces(html, startYear, endYear);
 
             results.push({
                 name,
-                link,
+                link: seasonLink,
                 races
             });
         } catch (error) {

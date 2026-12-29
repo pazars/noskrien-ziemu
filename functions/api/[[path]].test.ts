@@ -70,16 +70,16 @@ describe('API Query Logic - Normalized Name', () => {
     it('should only select columns that exist in participants table (schema-v2)', () => {
       // Schema-v2: participants table has: id, name, gender, distance, normalized_name
       // Schema-v2: participants table does NOT have: season (moved to races table)
-      const validColumns = ['id', 'name', 'gender', 'distance', 'normalized_name'];
+      const validColumns = ['id', 'name', 'gender', 'distance', 'source_id', 'normalized_name'];
       const invalidColumns = ['season', 'link'];
 
       // This test documents schema-v2 structure
       validColumns.forEach(col => {
-        expect(['id', 'name', 'gender', 'distance', 'normalized_name']).toContain(col);
+        expect(['id', 'name', 'gender', 'distance', 'source_id', 'normalized_name']).toContain(col);
       });
 
       invalidColumns.forEach(col => {
-        expect(['id', 'name', 'gender', 'distance', 'normalized_name']).not.toContain(col);
+        expect(['id', 'name', 'gender', 'distance', 'source_id', 'normalized_name']).not.toContain(col);
       });
     });
 

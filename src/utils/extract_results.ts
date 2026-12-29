@@ -1,5 +1,9 @@
 export interface RaceResult {
     Rezultāts: string;
+    Punkti: string;
+    Vgr: number;
+    Vdist: number;
+    Grupa: string;
     km: string;
     Datums: string;
     Vieta: string;
@@ -15,6 +19,11 @@ const MONTH_MAP: Record<string, number> = {
     'janvāris': 1, 'februāris': 2, 'marts': 3, 'aprīlis': 4, 'maijs': 5, 'jūnijs': 6,
     'jūlijs': 7, 'augusts': 8, 'septembris': 9, 'oktobris': 10, 'novembris': 11, 'decembris': 12
 };
+
+function parsePlace(value: string): number {
+    const place = parseInt(value, 10);
+    return Number.isFinite(place) ? place : 0;
+}
 
 export function parseDate(dateStr: string, startYear: number, endYear: number): string {
     // Format: "17.decembris" or "21.janvāris"
@@ -106,15 +115,22 @@ export function extractRaces(html: string, startYear: number, endYear: number): 
             cells.push(text);
         }
 
-        if (cells.length >= 10 && !isNaN(parseInt(cells[0]))) {
-            const rawDate = cells[8];
+        if (cells.length >= 8 && !isNaN(parseInt(cells[0]))) {
+            // Older pages have separate group/overall-place and pace columns
+            // (10 cells); newer pages omit the places (8 cells).
+            const isLegacyFormat = cells.length >= 10;
+            const rawDate = cells[isLegacyFormat ? 8 : 6];
             const formattedDate = parseDate(rawDate, startYear, endYear);
 
             participantResults.push({
                 Rezultāts: cells[1],
-                km: cells[5],
+                Punkti: cells[2],
+                Vgr: isLegacyFormat ? parsePlace(cells[3]) : 0,
+                Vdist: isLegacyFormat ? parsePlace(cells[4]) : 0,
+                Grupa: cells[isLegacyFormat ? 7 : 5],
+                km: cells[isLegacyFormat ? 5 : 3],
                 Datums: formattedDate,
-                Vieta: cells[9]
+                Vieta: cells[isLegacyFormat ? 9 : 7]
             });
         }
         rowIndex++;

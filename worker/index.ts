@@ -35,7 +35,7 @@ export default {
 
             // Build query using normalized_name field (simple, no REPLACE chains)
             let query = `
-                SELECT MIN(id) as id, name, gender
+                SELECT MIN(id) as id, name, gender, source_id
                 FROM participants
                 WHERE normalized_name LIKE ?
             `;
@@ -48,7 +48,7 @@ export default {
             }
 
             query += `
-                GROUP BY name, gender
+                GROUP BY source_id, name, gender
                 LIMIT 10
             `;
 
@@ -65,17 +65,26 @@ export default {
         // Get full history by ID (returns participant data + races)
         if (url.pathname === "/api/history") {
             const id = url.searchParams.get("id");
-            if (!id) {
-                return Response.json({ error: "ID required" }, { status: 400, headers });
+            const distance = url.searchParams.get("distance");
+            const sourceId = url.searchParams.get("source_id");
+            if (!id && !(sourceId && distance)) {
+                return Response.json({ error: "ID or source_id and distance required" }, { status: 400, headers });
             }
 
             try {
                 // Get participant data
-                const participant = await env.DB.prepare(`
-                    SELECT id, name, gender, distance, normalized_name
+                const participant = id
+                    ? await env.DB.prepare(`
+                    SELECT id, name, gender, distance, source_id, normalized_name
                     FROM participants
                     WHERE id = ?
-                `).bind(id).first();
+                `).bind(id).first()
+                    : await env.DB.prepare(`
+                        SELECT id, name, gender, distance, source_id, normalized_name
+                        FROM participants
+                        WHERE source_id = ? AND distance = ?
+                        LIMIT 1
+                    `).bind(sourceId, distance).first();
 
                 if (!participant) {
                     return Response.json({ error: "Participant not found" }, { status: 404, headers });
@@ -83,11 +92,12 @@ export default {
 
                 // Get all races for this participant
                 const { results: races } = await env.DB.prepare(`
-                    SELECT date, result, km, location
+                    SELECT date, result, km, location, season, age_group, points,
+                           group_place, overall_place
                     FROM races
                     WHERE participant_id = ?
                     ORDER BY date ASC
-                `).bind(id).all();
+                `).bind(participant.id).all();
 
                 return Response.json({ participant, races }, { headers });
             } catch (e) {

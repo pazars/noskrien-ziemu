@@ -1,6 +1,45 @@
 
 import { describe, it, expect } from 'vitest';
-import { compareRaces, deriveSeasonFromDate, type HistoryResponse } from './comparison';
+import { compareMultipleRaces, compareRaces, deriveSeasonFromDate, type HistoryResponse } from './comparison';
+
+describe('compareMultipleRaces', () => {
+    it('should return the full history for one participant', () => {
+        const history: HistoryResponse = {
+            name: 'Runner 1',
+            races: [
+                { date: '2024-01-13', result: '40:00', km: '10,0', location: 'Kuldīga', season: '2023-2024', category: 'Tautas', points: 1000, overall_place: 1 },
+                { date: '2024-02-10', result: '41:00', km: '10,0', location: 'Rīga', season: '2023-2024', category: 'Tautas', points: 900, overall_place: 2 }
+            ]
+        };
+
+        const races = compareMultipleRaces([history], 'Tautas');
+
+        expect(races).toHaveLength(2);
+        expect(races[0].participants).toHaveLength(1);
+        expect(races[0].participants[0].pace).toBe(240);
+    });
+
+    it('should return only races shared by all participants', () => {
+        const makeHistory = (name: string, extraRace = false): HistoryResponse => ({
+            name,
+            races: [
+                { date: '2024-01-13', result: '40:00', km: '10,0', location: 'Kuldīga', season: '2023-2024', category: 'Tautas', points: 1000, overall_place: 1 },
+                ...(extraRace ? [{ date: '2024-02-10', result: '41:00', km: '10,0', location: 'Rīga', season: '2023-2024', category: 'Tautas', points: 900, overall_place: 2 }] : [])
+            ]
+        });
+
+        const matches = compareMultipleRaces([
+            makeHistory('Runner 1'),
+            makeHistory('Runner 2'),
+            makeHistory('Runner 3', true)
+        ], 'Tautas');
+
+        expect(matches).toHaveLength(1);
+        expect(matches[0].participants).toHaveLength(3);
+        expect(matches[0].participants[0].points).toBe(1000);
+        expect(matches[0].participants[0].overallPlace).toBe(1);
+    });
+});
 
 describe('compareRaces', () => {
     it('should find common races for Dāvis Pazars and Kristaps Bērziņš (mock data)', () => {
@@ -34,7 +73,7 @@ describe('compareRaces', () => {
         // Verify Smiltene match
         const m1 = matches.find(m => m.date === '2023-11-26');
         expect(m1).toBeDefined();
-        expect(m1?.race).toBe('Smiltene');
+        expect(m1?.race).toBe("Smiltene '24");
 
         // Verify diff calculation (Pace1 - Pace2)
         // Dāvis (52:09 = 3129s) / 10 = 312.9 s/km
@@ -124,9 +163,9 @@ describe('compareRaces', () => {
 
         const matches = compareRaces(hist1, hist2, 'Tautas');
         expect(matches).toHaveLength(3);
-        expect(matches[0].race).toBe('Race1');
-        expect(matches[1].race).toBe('Race2');
-        expect(matches[2].race).toBe('Race3');
+        expect(matches[0].race).toBe("Race1 '24");
+        expect(matches[1].race).toBe("Race2 '24");
+        expect(matches[2].race).toBe("Race3 '24");
     });
 
     it('should correctly handle multiple races on same date with different categories (bug regression)', () => {
@@ -161,19 +200,19 @@ describe('compareRaces', () => {
         // Verify each match is correct - should use Tautas times, not Sporta times
         const smiltene = tautasMatches.find(m => m.date === '2023-11-26');
         expect(smiltene).toBeDefined();
-        expect(smiltene?.race).toBe('Smiltene');
+        expect(smiltene?.race).toBe("Smiltene '24");
         expect(smiltene?.p1Time).toBe('52:09');
         expect(smiltene?.p2Time).toBe('41:02'); // Should match Tautas time, not Sporta
 
         const laudona = tautasMatches.find(m => m.date === '2023-12-17');
         expect(laudona).toBeDefined();
-        expect(laudona?.race).toBe('Ļaudona');
+        expect(laudona?.race).toBe("Ļaudona '24");
         expect(laudona?.p1Time).toBe('47:05');
         expect(laudona?.p2Time).toBe('41:13'); // Should match Tautas time, not Sporta
 
         const koknese = tautasMatches.find(m => m.date === '2024-02-11');
         expect(koknese).toBeDefined();
-        expect(koknese?.race).toBe('Koknese');
+        expect(koknese?.race).toBe("Koknese '24");
         expect(koknese?.p1Time).toBe('38:30');
         expect(koknese?.p2Time).toBe('38:00'); // Should match Tautas time, not Sporta
     });
@@ -300,7 +339,7 @@ describe('compareRaces', () => {
         // Verify first match
         const salacgriva = matches.find(m => m.date === '2023-01-08');
         expect(salacgriva).toBeDefined();
-        expect(salacgriva?.race).toBe('Salacgrīva');
+        expect(salacgriva?.race).toBe("Salacgrīva '23");
         expect(salacgriva?.p1Time).toBe('1:14:14');
         expect(salacgriva?.p2Time).toBe('1:13:45');
     });

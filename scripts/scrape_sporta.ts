@@ -60,10 +60,14 @@ async function scrapeCategory(yearStart: number, category: 'V' | 'S', seasonStr:
         for (const link of links) {
             count++;
             try {
-                const html = await fetchUrl(link);
+                // Standings pages sometimes retain a participant's profile URL
+                // from the previous season. Always read the profile in the
+                // season currently being scraped.
+                const seasonLink = link.replace(/\/NZ_\d{2}-\d{2}\//i, `/NZ_${seasonStr}/`);
+                const html = await fetchUrl(seasonLink);
                 const name = extractName(html);
                 const races = extractRaces(html, 2000 + yearStart, 2000 + yearEnd);
-                results.push({ name, link, races });
+                results.push({ name, link: seasonLink, races });
             } catch (error) {
                 console.error(`Error processing ${link}:`, error);
             }
@@ -83,9 +87,8 @@ async function scrapeCategory(yearStart: number, category: 'V' | 'S', seasonStr:
 }
 
 async function main() {
-    // Years 17-18 to 25-26
-    // startYears: 17, 18, 19, 20, 21, 22, 23, 24, 25
-    const startYears = [17, 18, 19, 20, 21, 22, 23, 24, 25];
+    // Available seasons; 2020-2021 and 2021-2022 were cancelled due to Covid.
+    const startYears = [17, 18, 19, 22, 23, 24, 25, 26];
 
     for (const year of startYears) {
         const nextYear = year + 1;

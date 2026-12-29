@@ -5,12 +5,16 @@ export interface Participant {
     id: number;
     name: string;
     gender: string;
+    source_id?: string;
 }
 
 interface ComponentProps {
     label: string;
-    onSelect: (participant: Participant | null) => void;
-    selectedParticipant: Participant | null;
+    onSelect?: (participant: Participant | null) => void;
+    selectedParticipant?: Participant | null;
+    selectedParticipants?: Participant[];
+    onParticipantsChange?: (participants: Participant[]) => void;
+    maxParticipants?: number;
     accentColor?: string;
     distance?: string;
 }
@@ -19,9 +23,21 @@ interface SearchResult {
     id: number;
     name: string;
     gender: string;
+    source_id?: string;
 }
 
-export default function ParticipantSelector({ label, onSelect, selectedParticipant, accentColor = '#00AEEF', distance }: ComponentProps) {
+const PARTICIPANT_COLORS = ['#00AEEF', '#F97316', '#8B5CF6', '#10B981', '#EAB308'];
+
+export default function ParticipantSelector({
+    label,
+    onSelect,
+    selectedParticipant = null,
+    selectedParticipants,
+    onParticipantsChange,
+    maxParticipants = 5,
+    accentColor = '#00AEEF',
+    distance
+}: ComponentProps) {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<SearchResult[]>([]);
     const [isOpen, setIsOpen] = useState(false);
@@ -103,9 +119,21 @@ export default function ParticipantSelector({ label, onSelect, selectedParticipa
             case 'Enter':
                 e.preventDefault();
                 if (highlightedIndex >= 0 && results[highlightedIndex]) {
-                    onSelect(results[highlightedIndex]);
-                    setIsOpen(false);
-                    setQuery('');
+                    const participant = results[highlightedIndex];
+                    if (selectedParticipants && onParticipantsChange) {
+                        if (
+                            !selectedParticipants.some(selected => selected.id === participant.id) &&
+                            selectedParticipants.length < maxParticipants
+                        ) {
+                            onParticipantsChange([...selectedParticipants, participant]);
+                        }
+                        setIsOpen(false);
+                        setQuery('');
+                    } else {
+                        onSelect?.(participant);
+                        setIsOpen(false);
+                        setQuery('');
+                    }
                 }
                 break;
             case 'Escape':
@@ -115,11 +143,96 @@ export default function ParticipantSelector({ label, onSelect, selectedParticipa
     };
 
     const handleClear = () => {
-        onSelect(null);
+        onSelect?.(null);
         setQuery('');
         setResults([]);
         inputRef.current?.focus();
     };
+
+    const isMulti = Boolean(selectedParticipants && onParticipantsChange);
+    const participants = selectedParticipants ?? [];
+    const addParticipant = (participant: Participant) => {
+        if (participants.some(selected => selected.id === participant.id) || participants.length >= maxParticipants) return;
+        onParticipantsChange?.([...participants, participant]);
+        setIsOpen(false);
+        setQuery('');
+    };
+
+    if (isMulti) {
+        return (
+            <div className="participant-tag-field" ref={dropdownRef}>
+                <label className="participant-tag-label" style={{ color: accentColor }}>{label}</label>
+                <div
+                    className="participant-tag-input"
+                    style={{ '--tag-accent': accentColor } as React.CSSProperties}
+                    onClick={() => inputRef.current?.focus()}
+                >
+                    {participants.map((participant, index) => (
+                        <span
+                            className="participant-tag"
+                            key={participant.id}
+                            style={{ '--tag-color': PARTICIPANT_COLORS[index] } as React.CSSProperties}
+                        >
+                            <span className="participant-tag-dot" />
+                            <span>{participant.name}</span>
+                            <button
+                                type="button"
+                                aria-label={`Noņemt ${participant.name}`}
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    onParticipantsChange?.(participants.filter(selected => selected.id !== participant.id));
+                                }}
+                            >
+                                <X size={13} />
+                            </button>
+                        </span>
+                    ))}
+                    {participants.length < maxParticipants && (
+                        <div className="participant-tag-search">
+                            <Search size={16} aria-hidden="true" />
+                            <input
+                                ref={inputRef}
+                                type="text"
+                                value={query}
+                                placeholder={participants.length === 0 ? 'Meklēt un pievienot dalībniekus...' : 'Pievienot vēl...'}
+                                onChange={(event) => {
+                                    setQuery(event.target.value);
+                                    setIsOpen(true);
+                                }}
+                                onFocus={() => setIsOpen(true)}
+                                onKeyDown={handleKeyDown}
+                                aria-label="Meklēt dalībnieku"
+                            />
+                        </div>
+                    )}
+                </div>
+                {isOpen && query.length >= 2 && results.length > 0 && (
+                    <div className="participant-tag-dropdown">
+                        {results
+                            .filter(participant => !participants.some(selected => selected.id === participant.id))
+                            .map((participant, index) => (
+                                <div
+                                    key={participant.id}
+                                    ref={highlightedIndex === index ? highlightedItemRef : null}
+                                    className={`participant-tag-option ${highlightedIndex === index ? 'highlighted' : ''}`}
+                                    onClick={() => addParticipant(participant)}
+                                    onMouseEnter={() => setHighlightedIndex(index)}
+                                >
+                                    <span className="participant-tag-option-dot" style={{ background: PARTICIPANT_COLORS[participants.length] }} />
+                                    {participant.name}
+                                </div>
+                            ))}
+                    </div>
+                )}
+                {isOpen && query.length >= 2 && results.length === 0 && !loading && (
+                    <div className="participant-tag-dropdown participant-tag-empty">Dalībnieks nav atrasts</div>
+                )}
+                <div className="participant-tag-hint">
+                    {participants.length}/{maxParticipants} dalībnieki · izvēlies vismaz 2 salīdzināšanai
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="relative w-full" ref={dropdownRef}>
@@ -317,7 +430,7 @@ export default function ParticipantSelector({ label, onSelect, selectedParticipa
                                     transition: 'all 0.15s'
                                 }}
                                 onClick={() => {
-                                    onSelect(p);
+                                    onSelect?.(p);
                                     setIsOpen(false);
                                     setQuery('');
                                 }}

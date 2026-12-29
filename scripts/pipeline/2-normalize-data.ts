@@ -5,6 +5,10 @@ import { normalizeLatvian, countLatvianChars, hasNaturalCasing, deriveSeasonFrom
 interface Race {
   Datums: string;
   Rezultāts: string;
+  Punkti?: string;
+  Vgr?: number | string;
+  Vdist?: number | string;
+  Grupa?: string;
   km: string;
   Vieta: string;
   season?: string;
@@ -16,6 +20,7 @@ interface Participant {
   link: string;
   races: Race[];
   normalized_name?: string;
+  source_id?: string;
 }
 
 interface ParticipantRecord {
@@ -25,6 +30,45 @@ interface ParticipantRecord {
   season: string;
   distance: string;
   gender: string;
+  source_id: string;
+}
+
+function normalizePlace(value: number | string | undefined): number {
+  const place = Number.parseInt(String(value ?? ''), 10);
+  return Number.isFinite(place) ? place : 0;
+}
+
+export function extractSourceId(link: string): string {
+  const match = link.match(/\/([^/?#]+)\.html?$/i);
+  return match?.[1] ?? link;
+}
+
+/**
+ * Participant profile pages contain all of a participant's races, even when
+ * the profile was reached from a category-specific standings page. The group
+ * code identifies the category, but its format changed between seasons.
+ */
+export function raceBelongsToDistance(race: Race, distance: string, season: string): boolean {
+  const group = race.Grupa?.trim().toUpperCase() ?? '';
+  if (!group) return true;
+
+  // VP is the walking/hiking group, not one of the two race distances.
+  if (/^VP(?:-|$)/.test(group)) return false;
+
+  if (/-TAU$/.test(group)) return distance === 'Tautas';
+  if (/-SPO$/.test(group)) return distance === 'Sporta';
+
+  // 2018/19 used category-first codes: TV-2/TS-2 vs SV-2/SS-2.
+  if (season === '2018-2019') {
+    return distance === 'Tautas' ? group.startsWith('T') : group.startsWith('S');
+  }
+
+  // From 2019/20 onward the category is the second letter: VT/ST vs VS/SS.
+  if (/^[A-Z]T(?:-|$)/.test(group)) return distance === 'Tautas';
+  if (/^[A-Z]S(?:-|$)/.test(group)) return distance === 'Sporta';
+
+  // Keep unrecognised legacy/test rows rather than silently discarding data.
+  return true;
 }
 
 /**
@@ -92,7 +136,8 @@ export function normalizeData(dataDir: string): {
           totalParticipants++;
 
           const normalized = normalizeLatvian(p.name).toLowerCase();
-          const key = `${normalized}|${distance}|${gender}`;
+          const sourceId = extractSourceId(p.link || p.source_id || normalized);
+          const key = `${sourceId}|${distance}|${gender}`;
 
           if (!registry.has(key)) {
             registry.set(key, []);
@@ -101,10 +146,11 @@ export function normalizeData(dataDir: string): {
           registry.get(key)!.push({
             name: p.name,
             link: p.link,
-            races: p.races,
+            races: p.races.filter(race => raceBelongsToDistance(race, distance, season)),
             season,
             distance,
-            gender
+            gender,
+            source_id: sourceId
           });
         }
       }
@@ -176,6 +222,10 @@ export function normalizeData(dataDir: string): {
         // Add season to race
         allRaces.push({
           ...race,
+          Punkti: race.Punkti ?? '',
+          Vgr: normalizePlace(race.Vgr),
+          Vdist: normalizePlace(race.Vdist),
+          Grupa: race.Grupa ?? '',
           season: deriveSeasonFromDate(race.Datums)
         });
       }
@@ -198,6 +248,10 @@ export function normalizeData(dataDir: string): {
       for (const race of participant.races) {
         racesByFile.get(filePath)!.push({
           ...race,
+          Punkti: race.Punkti ?? '',
+          Vgr: normalizePlace(race.Vgr),
+          Vdist: normalizePlace(race.Vdist),
+          Grupa: race.Grupa ?? '',
           season: deriveSeasonFromDate(race.Datums)
         });
       }
@@ -213,6 +267,7 @@ export function normalizeData(dataDir: string): {
       const participantForFile: Participant = {
         name: canonicalName,
         link: firstOccurrence.link,
+        source_id: firstOccurrence.source_id,
         races: races,
         normalized_name: normalized
       };
